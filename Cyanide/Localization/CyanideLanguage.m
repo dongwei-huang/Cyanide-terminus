@@ -344,7 +344,7 @@ static NSAttributedString *CYLanguageLocalizedAttributedText(NSAttributedString 
     if ([contentConfiguration isKindOfClass:UIListContentConfiguration.class]) {
         // setText:/setSecondaryText: are swizzled on the configuration itself; this
         // covers instances whose concrete class overrides the setters directly.
-        UIListContentConfiguration *translated = [contentConfiguration copy];
+        UIListContentConfiguration *translated = [(id)contentConfiguration copy];
         translated.text = CyanideLocalized(translated.text);
         translated.secondaryText = CyanideLocalized(translated.secondaryText);
         contentConfiguration = translated;
