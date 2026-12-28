@@ -30,9 +30,11 @@ NSString *ios27_unavailable_key(NSString *enabledKey)
     dispatch_once(&once, ^{
         blocked = @{
             // Everything that keeps the SpringBoard session open or runs a
-            // loop (see settings_each_springboard_cleanup_entry).
+            // loop (see settings_each_springboard_cleanup_entry). NSBar is
+            // the one exception: it runs foreground-only on iOS 27 (no
+            // persistent helper on the MTE machines, so backgrounding/screen
+            // lock stops its loop and closes the Terminus session cleanly).
             kSettingsStatBarEnabled:         kLive,
-            kSettingsNSBarEnabled:           kLive,
             kSettingsNiceBarLiteEnabled:     kLive,
             kSettingsAxonLiteEnabled:        kLive,
             kSettingsGravityLiteEnabled:     kLive,

@@ -4109,6 +4109,34 @@ static void settings_install_terminus_helper_for_background(void)
 }
 
 // Terminus targets without a launchd RemoteCall carrier (the MTE machines,
+// iPhone 17 Pro Max included) cannot keep the SpringBoard session alive
+// across backgrounding or screen lock. Live tweaks are therefore
+// foreground-only there: the loop runs and the session stays open while
+// Cyanide is active, and backgrounding tears the session down cleanly.
+static BOOL settings_terminus_foreground_only_session(void)
+{
+    return terminus_backend_target_supported() &&
+           !terminus_backend_launchd_remote_call_supported() &&
+           !terminus_backend_is_helper_client() &&
+           terminus_backend_is_active();
+}
+
+// Undo the in-session surfaces of live tweaks (NSBar's status-bar window,
+// ...) while the SpringBoard session is still live and the detach gate is
+// still open: RemoteCall acquisitions refuse to run once the gate is closed.
+// One-shot tweaks (cleanupOnTermination == NO) stay applied until respring.
+static void settings_stop_terminus_live_tweak_surfaces_for_background(void)
+{
+    if (!g_springboard_rc_ready) return;
+    @synchronized (settings_rc_lock()) {
+        if (!g_springboard_rc_ready) return;
+        g_settings_preserve_persistent_tweaks = 1;
+        settings_stop_springboard_tweaks_locked("background cleanup", NO);
+        g_settings_preserve_persistent_tweaks = 0;
+    }
+}
+
+// Terminus targets without a launchd RemoteCall carrier (the MTE machines,
 // iPhone 17 Pro Max included) cannot hand the kernel session to another
 // process across backgrounding. Leaving the local ANE/bulk session open in a
 // suspended app means iOS can kill it without applicationWillTerminate; the
@@ -4122,10 +4150,8 @@ static void settings_shutdown_terminus_for_background(void)
 {
     @synchronized (settings_rc_lock()) {
         if (g_springboard_rc_ready) {
-            // The detach gate is already closed, so per-tweak in-session
-            // restore callbacks could not issue RemoteCalls anyway. The
-            // one-shot tweaks already written into SpringBoard stay applied
-            // until respring, as after any non-live run.
+            // Live-tweak surfaces were already stopped before the detach gate
+            // closed; this rest just ends the Duo session.
             settings_destroy_springboard_remote_call_locked("background KRW detach");
         }
         settings_forget_springboard_tweak_state_locked();
@@ -4183,6 +4209,12 @@ void settings_detach_krw_for_background(void)
     }
     settings_request_all_live_loops_stop("background KRW detach");
     settings_wait_live_loops_stopped_for_switch("background KRW detach");
+    // Terminus foreground-only session: live tweaks must be hidden from
+    // SpringBoard before the detach gate closes (in-session RemoteCalls are
+    // refused while it is held). The session itself is closed after the drain.
+    const BOOL terminusForegroundOnly = settings_terminus_foreground_only_session();
+    if (terminusForegroundOnly)
+        settings_stop_terminus_live_tweak_surfaces_for_background();
     // A Process Viewer launchd kill (or its one-time warm-up hijack) is NOT a
     // registered live loop, so the wait above does not cover it. Detaching the
     // KRW sockets underneath an in-flight hijack strands a corrupted thread
@@ -4201,10 +4233,7 @@ void settings_detach_krw_for_background(void)
     if (remote_call_detach_gate_acquire(4000, "background KRW detach")) {
         if (krw_persistence_detach_for_background()) {
             printf("[SETTINGS] background: KRW sockets detached to launchd\n");
-        } else if (terminus_backend_target_supported() &&
-                   !terminus_backend_launchd_remote_call_supported() &&
-                   !terminus_backend_is_helper_client() &&
-                   terminus_backend_is_active()) {
+        } else if (terminusForegroundOnly && terminus_backend_is_active()) {
             settings_shutdown_terminus_for_background();
         } else {
             bool parked = kexploit_krw_park_filter_safe();
@@ -7424,8 +7453,11 @@ void settings_application_did_enter_background(void)
 
     // KRW background survival: hand the socket fds to launchd so the primitive
     // survives device sleep (a suspended app holding live fds loses the socket).
-    // Only when no live tweak needs the session in-process.
-    if (settings_krw_idle_detach_allowed()) {
+    // Only when no live tweak needs the session in-process. Terminus targets
+    // without a launchd carrier are foreground-only: any live tweak (NSBar) is
+    // stopped and the session is closed cleanly here.
+    if (settings_krw_idle_detach_allowed() ||
+        settings_terminus_foreground_only_session()) {
         settings_detach_krw_for_background();
     }
 
