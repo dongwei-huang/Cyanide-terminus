@@ -370,6 +370,8 @@ typedef struct {
 
 typedef struct {
     _Atomic int phase;
+    _Atomic int stop;
+    _Atomic int exited;
     _Atomic uint32_t threadPort;
     _Atomic uint64_t first;
     _Atomic uint64_t firstModifier;
@@ -382,6 +384,8 @@ typedef struct {
     RCDuoJOPHashInputs redirectedHashInputs;
     uint64_t originalJOPHash;
     uint64_t redirectedJOPHash;
+    pthread_mutex_t mutex;
+    pthread_cond_t cond;
 } RCDuoCoopPACContext;
 
 typedef struct {
@@ -8805,24 +8809,70 @@ static void RCInitializePACSigner(RCDuoPACSigner *signer) {
     signer->exceptionPort = MACH_PORT_NULL;
 }
 
+static void RCDuoCoopPACSetPhase(RCDuoCoopPACContext *context, int phase) {
+    pthread_mutex_lock(&context->mutex);
+    atomic_store_explicit(&context->phase, phase, memory_order_release);
+    pthread_cond_broadcast(&context->cond);
+    pthread_mutex_unlock(&context->mutex);
+}
+
+static BOOL RCDuoCoopPACWaitForPhase(RCDuoCoopPACContext *context,
+                                     int phase, long timeoutMs) {
+    struct timespec limit = {
+        .tv_sec = (time_t)(timeoutMs / 1000),
+        .tv_nsec = (long)((timeoutMs % 1000) * 1000000L),
+    };
+    pthread_mutex_lock(&context->mutex);
+    while (atomic_load_explicit(&context->phase, memory_order_acquire) != phase) {
+        if (pthread_cond_timedwait_relative_np(
+                &context->cond, &context->mutex, &limit) == ETIMEDOUT) break;
+    }
+    BOOL reached = atomic_load_explicit(&context->phase,
+                                        memory_order_acquire) == phase;
+    pthread_mutex_unlock(&context->mutex);
+    return reached;
+}
+
+static void RCDuoCoopPACStopAndWait(RCDuoCoopPACContext *context) {
+    pthread_mutex_lock(&context->mutex);
+    atomic_store_explicit(&context->stop, 1, memory_order_release);
+    pthread_cond_broadcast(&context->cond);
+    pthread_mutex_unlock(&context->mutex);
+    for (unsigned tick = 0; tick < 200; ++tick) {
+        if (atomic_load_explicit(&context->exited, memory_order_acquire)) return;
+        usleep(10000);
+    }
+}
+
 static void RCDestroyPACSigner(RCDuoPACSigner *signer) {
+    RCDuoCoopPACContext *cooperative = signer->cooperative;
+    if (signer->cooperativeCreated && cooperative)
+        RCDuoCoopPACStopAndWait(cooperative);
+    BOOL cooperativeExited = cooperative &&
+        atomic_load_explicit(&cooperative->exited, memory_order_acquire);
     if (MACH_PORT_VALID(signer->thread)) {
-        kern_return_t kr = thread_terminate(signer->thread);
-        if (kr != KERN_SUCCESS) {
-            fprintf(stderr,
-                "RC DUO PAC cleanup quarantined=1 thread_terminate=0x%x\n",
-                kr);
-            return;
+        if (!cooperativeExited) {
+            kern_return_t kr = thread_terminate(signer->thread);
+            if (kr != KERN_SUCCESS) {
+                fprintf(stderr,
+                    "RC DUO PAC cleanup quarantined=1 thread_terminate=0x%x\n",
+                    kr);
+                return;
+            }
         }
         mach_port_deallocate(mach_task_self(), signer->thread);
-    } else if (signer->cooperativeCreated) {
+    } else if (signer->cooperativeCreated && !cooperativeExited) {
         fprintf(stderr,
             "RC DUO PAC cleanup quarantined=1 unpublished_thread=1\n");
         return;
     }
     RCDestroyPort(signer->exceptionPort);
     free(signer->stack);
-    free(signer->cooperative);
+    if (cooperative) {
+        pthread_cond_destroy(&cooperative->cond);
+        pthread_mutex_destroy(&cooperative->mutex);
+        free(cooperative);
+    }
     RCInitializePACSigner(signer);
 }
 
@@ -9130,11 +9180,16 @@ static void *RCDuoCooperativePACThread(void *rawContext) {
     RCDuoCoopPACContext *context = rawContext;
     atomic_store_explicit(&context->threadPort, mach_thread_self(),
                           memory_order_relaxed);
-    atomic_store_explicit(&context->phase, 1, memory_order_release);
+    RCDuoCoopPACSetPhase(context, 1);
     for (;;) {
-        while (atomic_load_explicit(&context->phase,
-                                    memory_order_acquire) != 2)
-            __asm__ volatile("yield");
+        pthread_mutex_lock(&context->mutex);
+        while (!atomic_load_explicit(&context->stop, memory_order_acquire) &&
+               atomic_load_explicit(&context->phase, memory_order_acquire) != 2)
+            pthread_cond_wait(&context->cond, &context->mutex);
+        BOOL stop = atomic_load_explicit(&context->stop,
+                                         memory_order_acquire) != 0;
+        pthread_mutex_unlock(&context->mutex);
+        if (stop) break;
         uint64_t first = atomic_load_explicit(&context->first,
                                                memory_order_relaxed);
         uint64_t firstModifier = atomic_load_explicit(
@@ -9166,11 +9221,19 @@ static void *RCDuoCooperativePACThread(void *rawContext) {
             context->redirectedJOPHash = RCComputeThreadStateJOPHash(
                 &context->redirectedHashInputs);
         }
+        pthread_mutex_lock(&context->mutex);
         atomic_store_explicit(&context->phase, 3, memory_order_release);
-        while (atomic_load_explicit(&context->phase,
-                                    memory_order_acquire) == 3)
-            __asm__ volatile("yield");
+        pthread_cond_broadcast(&context->cond);
+        while (!atomic_load_explicit(&context->stop, memory_order_acquire) &&
+               atomic_load_explicit(&context->phase, memory_order_acquire) == 3)
+            pthread_cond_wait(&context->cond, &context->mutex);
+        stop = atomic_load_explicit(&context->stop,
+                                    memory_order_acquire) != 0;
+        pthread_mutex_unlock(&context->mutex);
+        if (stop) break;
     }
+    atomic_store_explicit(&context->exited, 1, memory_order_release);
+    return NULL;
 }
 
 static BOOL RCPrepareCooperativePACSigner(uint64_t selfTask,
@@ -9182,29 +9245,43 @@ static BOOL RCPrepareCooperativePACSigner(uint64_t selfTask,
         if (error) *error = RCError(56, @"target PAC keys were both zero");
         return NO;
     }
-    signer->cooperative = calloc(1, sizeof(*signer->cooperative));
-    if (!signer->cooperative) {
+    RCDuoCoopPACContext *context = calloc(1, sizeof(*context));
+    if (!context) {
         if (error) *error = RCError(87,
             @"cooperative signer context allocation failed");
         return NO;
     }
+    if (pthread_mutex_init(&context->mutex, NULL) != 0) {
+        free(context);
+        if (error) *error = RCError(87,
+            @"cooperative signer mutex init failed");
+        return NO;
+    }
+    if (pthread_cond_init(&context->cond, NULL) != 0) {
+        pthread_mutex_destroy(&context->mutex);
+        free(context);
+        if (error) *error = RCError(87,
+            @"cooperative signer condition init failed");
+        return NO;
+    }
+    signer->cooperative = context;
     pthread_t pthread;
     int createResult = pthread_create(&pthread, NULL,
-        RCDuoCooperativePACThread, signer->cooperative);
+        RCDuoCooperativePACThread, context);
     if (createResult != 0) {
+        signer->cooperative = NULL;
+        pthread_cond_destroy(&context->cond);
+        pthread_mutex_destroy(&context->mutex);
+        free(context);
         if (error) *error = RCError(87,
             @"cooperative signer pthread_create failed");
         return NO;
     }
     pthread_detach(pthread);
     signer->cooperativeCreated = YES;
-    for (unsigned tick = 0; tick < 200; ++tick) {
-        if (atomic_load_explicit(&signer->cooperative->phase,
-                                 memory_order_acquire) == 1) break;
-        usleep(10000);
-    }
+    (void)RCDuoCoopPACWaitForPhase(context, 1, 2000);
     signer->thread = atomic_load_explicit(
-        &signer->cooperative->threadPort, memory_order_acquire);
+        &context->threadPort, memory_order_acquire);
     if (!MACH_PORT_VALID(signer->thread)) {
         if (error) *error = RCError(87,
             @"cooperative signer thread did not publish its port");
@@ -9305,14 +9382,8 @@ static BOOL RCExecuteCooperativePACSignerWithJOPHashes(
         context->originalJOPHash = 0;
         context->redirectedJOPHash = 0;
     }
-    atomic_store_explicit(&context->phase, 2, memory_order_release);
-    for (unsigned tick = 0; tick < 1000; ++tick) {
-        if (atomic_load_explicit(&context->phase,
-                                 memory_order_acquire) == 3) break;
-        usleep(10000);
-    }
-    if (atomic_load_explicit(&context->phase,
-                             memory_order_acquire) != 3) {
+    RCDuoCoopPACSetPhase(context, 2);
+    if (!RCDuoCoopPACWaitForPhase(context, 3, 10000)) {
         if (error) *error = RCError(58,
             @"cooperative PAC signer did not complete in ten seconds");
         return NO;
@@ -9343,7 +9414,7 @@ static BOOL RCExecuteCooperativePACSignerWithJOPHashes(
             @"cooperative JOP hash oracle returned zero");
         return NO;
     }
-    atomic_store_explicit(&context->phase, 1, memory_order_release);
+    RCDuoCoopPACSetPhase(context, 1);
     return YES;
 }
 

@@ -4108,6 +4108,38 @@ static void settings_install_terminus_helper_for_background(void)
     (void)terminus_backend_install_helper();
 }
 
+// Terminus targets without a launchd RemoteCall carrier (the MTE machines,
+// iPhone 17 Pro Max included) cannot hand the kernel session to another
+// process across backgrounding. Leaving the local ANE/bulk session open in a
+// suspended app means iOS can kill it without applicationWillTerminate; the
+// bulk-session lease (Documents/bulk_session.open) then survives and every
+// later run refuses to start until the device reboots. Close the SpringBoard
+// session and tear the local chain down cleanly while the safe-detach
+// background task still holds us awake. The next Run re-opens it (the KASLR
+// slide is cached per boot). One-shot tweaks already applied in SpringBoard
+// stay applied until respring, matching the normal non-live run teardown.
+static void settings_shutdown_terminus_for_background(void)
+{
+    @synchronized (settings_rc_lock()) {
+        if (g_springboard_rc_ready) {
+            // The detach gate is already closed, so per-tweak in-session
+            // restore callbacks could not issue RemoteCalls anyway. The
+            // one-shot tweaks already written into SpringBoard stay applied
+            // until respring, as after any non-live run.
+            settings_destroy_springboard_remote_call_locked("background KRW detach");
+        }
+        settings_forget_springboard_tweak_state_locked();
+    }
+    bool ok = kexploit_terminal_cleanup();
+    printf("[SETTINGS] background: Terminus session closed %s\n",
+           ok ? "cleanly" : "with errors");
+    g_kexploit_done = NO;
+    g_springboard_rc_ready = 0;
+    g_springboard_sandbox_escaped = 0;
+    kutils_reset_self_cache();
+    settings_notify_remote_call_state_changed();
+}
+
 // Detach the KRW sockets to launchd on backgrounding so the primitive survives
 // device sleep (a session still held live by a suspended Cyanide dies across
 // sleep; one resting only in launchd's fileports does not). Live loops must be
@@ -4169,6 +4201,11 @@ void settings_detach_krw_for_background(void)
     if (remote_call_detach_gate_acquire(4000, "background KRW detach")) {
         if (krw_persistence_detach_for_background()) {
             printf("[SETTINGS] background: KRW sockets detached to launchd\n");
+        } else if (terminus_backend_target_supported() &&
+                   !terminus_backend_launchd_remote_call_supported() &&
+                   !terminus_backend_is_helper_client() &&
+                   terminus_backend_is_active()) {
+            settings_shutdown_terminus_for_background();
         } else {
             bool parked = kexploit_krw_park_filter_safe();
             printf("[SETTINGS] background: detach unavailable; filter park=%d\n", parked);
