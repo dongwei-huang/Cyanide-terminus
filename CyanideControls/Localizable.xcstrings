@@ -1164,7 +1164,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Cyanide 以重新启动 SpringBoard。运行中的微调会先停止。"
+            "value": "打开 Cyanide 以重新启动 SpringBoard。运行中的插件会先停止。"
           }
         },
         "es": {
@@ -1516,7 +1516,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Respring"
+            "value": "注销"
           }
         },
         "es": {
@@ -1934,7 +1934,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Respring 用时比预期更长。"
+            "value": "注销用时比预期更长。"
           }
         }
       }

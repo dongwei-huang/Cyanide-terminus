@@ -183,9 +183,30 @@ static void CYSwizzleClass(Class cls, SEL original, SEL replacement) {
     if (a && b) method_exchangeImplementations(a, b);
 }
 
+static NSAttributedString *CYLanguageLocalizedAttributedText(NSAttributedString *text) {
+    if (![text isKindOfClass:NSAttributedString.class] || text.length == 0) return text;
+    NSString *plain = text.string;
+    NSString *translated = CyanideLocalized(plain);
+    if (!translated.length || [translated isEqualToString:plain]) return text;
+    NSDictionary<NSAttributedStringKey, id> *attrs = [text attributesAtIndex:0 effectiveRange:NULL];
+    return [[NSAttributedString alloc] initWithString:translated attributes:attrs];
+}
+
 @implementation UILabel (CyanideLanguage)
 - (void)cy_language_setText:(NSString *)text {
     [self cy_language_setText:CyanideLocalized(text)];
+}
+- (void)cy_language_setAttributedText:(NSAttributedString *)text {
+    [self cy_language_setAttributedText:CYLanguageLocalizedAttributedText(text)];
+}
+@end
+
+@implementation UITextView (CyanideLanguage)
+- (void)cy_language_setText:(NSString *)text {
+    [self cy_language_setText:CyanideLocalized(text)];
+}
+- (void)cy_language_setAttributedText:(NSAttributedString *)text {
+    [self cy_language_setAttributedText:CYLanguageLocalizedAttributedText(text)];
 }
 @end
 
@@ -309,6 +330,45 @@ static void CYSwizzleClass(Class cls, SEL original, SEL replacement) {
 }
 @end
 
+@implementation UIListContentConfiguration (CyanideLanguage)
+- (void)cy_language_setText:(NSString *)text {
+    [self cy_language_setText:CyanideLocalized(text)];
+}
+- (void)cy_language_setSecondaryText:(NSString *)text {
+    [self cy_language_setSecondaryText:CyanideLocalized(text)];
+}
+@end
+
+@implementation UITableViewCell (CyanideLanguage)
+- (void)cy_language_setContentConfiguration:(id<UIContentConfiguration>)contentConfiguration {
+    if ([contentConfiguration isKindOfClass:UIListContentConfiguration.class]) {
+        // setText:/setSecondaryText: are swizzled on the configuration itself; this
+        // covers instances whose concrete class overrides the setters directly.
+        UIListContentConfiguration *translated = [contentConfiguration copy];
+        translated.text = CyanideLocalized(translated.text);
+        translated.secondaryText = CyanideLocalized(translated.secondaryText);
+        contentConfiguration = translated;
+    }
+    [self cy_language_setContentConfiguration:contentConfiguration];
+}
+@end
+
+@implementation UIButtonConfiguration (CyanideLanguage)
+- (void)cy_language_setTitle:(NSString *)title {
+    [self cy_language_setTitle:CyanideLocalized(title)];
+}
+@end
+
+@implementation UIContextualAction (CyanideLanguage)
++ (instancetype)cy_language_contextualActionWithStyle:(UIContextualActionStyle)style
+                                                 title:(NSString *)title
+                                               handler:(UIContextualActionHandler)handler {
+    return [self cy_language_contextualActionWithStyle:style
+                                                 title:CyanideLocalized(title)
+                                               handler:handler];
+}
+@end
+
 void CyanideLanguageInstall(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -351,6 +411,23 @@ void CyanideLanguageInstall(void) {
         CYSwizzleClass(UIMenu.class,
                        @selector(menuWithTitle:image:identifier:options:children:),
                        @selector(cy_language_menuWithTitle:image:identifier:options:children:));
+        CYSwizzleInstance(UILabel.class, @selector(setAttributedText:),
+                          @selector(cy_language_setAttributedText:));
+        CYSwizzleInstance(UITextView.class, @selector(setText:),
+                          @selector(cy_language_setText:));
+        CYSwizzleInstance(UITextView.class, @selector(setAttributedText:),
+                          @selector(cy_language_setAttributedText:));
+        CYSwizzleInstance(UIListContentConfiguration.class, @selector(setText:),
+                          @selector(cy_language_setText:));
+        CYSwizzleInstance(UIListContentConfiguration.class, @selector(setSecondaryText:),
+                          @selector(cy_language_setSecondaryText:));
+        CYSwizzleInstance(UITableViewCell.class, @selector(setContentConfiguration:),
+                          @selector(cy_language_setContentConfiguration:));
+        CYSwizzleInstance(UIButtonConfiguration.class, @selector(setTitle:),
+                          @selector(cy_language_setTitle:));
+        CYSwizzleClass(UIContextualAction.class,
+                       @selector(contextualActionWithStyle:title:handler:),
+                       @selector(cy_language_contextualActionWithStyle:title:handler:));
         CyanideLanguageReload();
         BOOL rtl = [CyanideLanguageCurrentCode() isEqualToString:@"ar"];
         [UIView appearance].semanticContentAttribute =

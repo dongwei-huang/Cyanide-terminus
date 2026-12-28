@@ -7,6 +7,7 @@
 #import "PackageQueue.h"
 #import "../SettingsViewController.h"
 #import "../LogTextView.h"
+#import "../Localization/CyanideLanguage.h"
 #import "../tweaks/QuickLoader.h"
 #import "../tweaks/RepoTweaks.h"
 #import <math.h>
@@ -17,6 +18,29 @@
 @end
 
 @implementation Package
+
+@synthesize name = _name;
+@synthesize shortDescription = _shortDescription;
+@synthesize longDescription = _longDescription;
+@synthesize unstableWarning = _unstableWarning;
+@synthesize installDisabledReason = _installDisabledReason;
+@synthesize knownIssues = _knownIssues;
+
+// Display copy goes through the language pack so installer strings composed
+// with %@ (e.g. "%@ · %@") are translated piece by piece. The raw catalog
+// strings stay English for comparisons and the category grouping.
+- (NSString *)name { return CyanideLocalized(_name) ?: _name; }
+- (NSString *)shortDescription { return CyanideLocalized(_shortDescription) ?: _shortDescription; }
+- (NSString *)longDescription { return CyanideLocalized(_longDescription) ?: _longDescription; }
+- (NSString *)unstableWarning { return CyanideLocalized(_unstableWarning); }
+- (NSString *)installDisabledReason { return CyanideLocalized(_installDisabledReason); }
+- (NSArray<NSString *> *)knownIssues
+{
+    if (!_knownIssues) return nil;
+    NSMutableArray<NSString *> *out = [NSMutableArray arrayWithCapacity:_knownIssues.count];
+    for (NSString *issue in _knownIssues) [out addObject:CyanideLocalized(issue) ?: issue];
+    return [out copy];
+}
 
 static NSString *PackageStringValue(NSDictionary *values, NSString *key, NSString *fallback)
 {

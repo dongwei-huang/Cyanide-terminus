@@ -62,22 +62,42 @@ for code, pack_path in PACKS.items():
         assert isinstance(template, str) and template, f"{code}: bad template"
         regex = re.compile(pattern)
         references = set(map(int, re.findall(r"\$(\d+)", template)))
-        assert references == set(range(1, regex.groups + 1)), (
-            f"{code}: capture mismatch for {pattern!r}: {template!r}"
+        assert references <= set(range(1, regex.groups + 1)), (
+            f"{code}: template references a missing capture for {pattern!r}: {template!r}"
         )
+        if code != "zh-Hans":
+            assert references == set(range(1, regex.groups + 1)), (
+                f"{code}: capture mismatch for {pattern!r}: {template!r}"
+            )
         compiled.append(regex.pattern)
     assert len(compiled) == len(set(compiled)), f"{code}: duplicate pattern"
     pattern_sets[code] = compiled
 
+# Every pack carries the shared catalog; Simplified Chinese additionally
+# carries an extended catalog that covers the rest of the app's UI copy
+# (English plural groups may be referenced less often there, hence the
+# relaxed reference check above).
 for code in PACKS:
+    if code == "zh-Hans":
+        continue
     missing = catalogs["de"] - catalogs[code]
     extra = catalogs[code] - catalogs["de"]
     assert not (missing or extra), f"{code}: missing {sorted(missing)}; extra {sorted(extra)}"
     assert pattern_sets[code] == pattern_sets["de"], f"{code}: pattern coverage or order differs"
+assert catalogs["de"] <= catalogs["zh-Hans"], (
+    f"zh-Hans: missing shared strings {sorted(catalogs['de'] - catalogs['zh-Hans'])}"
+)
+base_patterns = pattern_sets["de"]
+assert pattern_sets["zh-Hans"][:len(base_patterns)] == base_patterns, (
+    "zh-Hans: shared patterns missing or reordered"
+)
 
 impl = IMPL.read_text(encoding="utf-8")
 for symbol in ("CyanideLanguageInstall", "CyanideLocalized",
                "cy_language_setText:", "cy_language_setTitle:",
+               "cy_language_setAttributedText:", "cy_language_setSecondaryText:",
+               "cy_language_setContentConfiguration:",
+               "cy_language_contextualActionWithStyle:",
                "CyanideStringMatchesEnglish", "CyanideLanguageSupportedCodes"):
     assert symbol in impl, f"localization implementation missing {symbol}"
 assert '"de"' in impl, "German is not registered in the language list"

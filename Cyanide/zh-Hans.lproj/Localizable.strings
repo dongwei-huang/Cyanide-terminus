@@ -1,0 +1,22 @@
+/* Localized copy for the app-target App Intents (Shortcuts / Siri / Action button). */
+"Location Services Action" = "定位服务操作";
+"Toggle" = "切换";
+"Turn On" = "开启";
+"Turn Off" = "关闭";
+"Location Services" = "定位服务";
+"Opens Cyanide to turn Location Services on, off, or toggle it." = "打开 Cyanide 以开启、关闭或切换定位服务。";
+"Action" = "操作";
+"Respring" = "注销";
+"Reboot" = "重启";
+"CarPlay without Siri" = "无需 Siri 的 CarPlay";
+"Set Location Services" = "设置定位服务";
+"Opens Cyanide to turn Location Services on or off." = "打开 Cyanide 以开启或关闭定位服务。";
+"Location Services is taking longer than expected." = "定位服务用时比预期更长。";
+"Opens Cyanide to restart SpringBoard. Live tweaks stop first." = "打开 Cyanide 以重新启动 SpringBoard。运行中的插件会先停止。";
+"Opens Cyanide to reboot the device. Needs kernel access from an earlier Cyanide run." = "打开 Cyanide 以重启设备。需要先前运行 Cyanide 获得的内核访问权限。";
+"Opens Cyanide to let CarPlay start while Siri is off, for the current connection." = "打开 Cyanide，以便在当前连接中关闭 Siri 时启动 CarPlay。";
+"The respring is taking longer than expected." = "注销用时比预期更长。";
+"The reboot is taking longer than expected." = "重启用时比预期更长。";
+"CarPlay is taking longer than expected." = "CarPlay 用时比预期更长。";
+"Cyanide couldn't take the request." = "Cyanide 无法接收此请求。";
+"Cancelled." = "已取消。";

@@ -235,7 +235,8 @@ static NSString * const kCatPkgCellID = @"CatPkgCell";
         if (pkg.isInstalled)
             return [self pillWithText:@"INSTALLED" background:[UIColor colorWithRed:0.16 green:0.55 blue:0.32 alpha:0.18] textColor:UIColor.systemGreenColor];
         if (pkg.isInstallDisabled) {
-            NSString *label = [pkg.installDisabledReason containsString:@"Refresh"] ? @"REFRESH" : @"DISABLED";
+            NSString *label = ([pkg.installDisabledReason containsString:@"Refresh"] ||
+                               [pkg.installDisabledReason containsString:@"刷新"]) ? @"REFRESH" : @"DISABLED";
             return [self pillWithText:label background:[[UIColor systemOrangeColor] colorWithAlphaComponent:0.16] textColor:UIColor.systemOrangeColor];
         }
     }
