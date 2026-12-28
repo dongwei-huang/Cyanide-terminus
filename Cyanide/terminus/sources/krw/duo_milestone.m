@@ -370,8 +370,6 @@ typedef struct {
 
 typedef struct {
     _Atomic int phase;
-    _Atomic int stop;
-    _Atomic int exited;
     _Atomic uint32_t threadPort;
     _Atomic uint64_t first;
     _Atomic uint64_t firstModifier;
@@ -8833,35 +8831,23 @@ static BOOL RCDuoCoopPACWaitForPhase(RCDuoCoopPACContext *context,
     return reached;
 }
 
-static void RCDuoCoopPACStopAndWait(RCDuoCoopPACContext *context) {
-    pthread_mutex_lock(&context->mutex);
-    atomic_store_explicit(&context->stop, 1, memory_order_release);
-    pthread_cond_broadcast(&context->cond);
-    pthread_mutex_unlock(&context->mutex);
-    for (unsigned tick = 0; tick < 200; ++tick) {
-        if (atomic_load_explicit(&context->exited, memory_order_acquire)) return;
-        usleep(10000);
-    }
-}
-
 static void RCDestroyPACSigner(RCDuoPACSigner *signer) {
     RCDuoCoopPACContext *cooperative = signer->cooperative;
-    if (signer->cooperativeCreated && cooperative)
-        RCDuoCoopPACStopAndWait(cooperative);
-    BOOL cooperativeExited = cooperative &&
-        atomic_load_explicit(&cooperative->exited, memory_order_acquire);
     if (MACH_PORT_VALID(signer->thread)) {
-        if (!cooperativeExited) {
-            kern_return_t kr = thread_terminate(signer->thread);
-            if (kr != KERN_SUCCESS) {
-                fprintf(stderr,
-                    "RC DUO PAC cleanup quarantined=1 thread_terminate=0x%x\n",
-                    kr);
-                return;
-            }
+        // The cooperative helper must never return from its thread routine:
+        // its PAC keys are transplanted to the target's, so the return address
+        // its prologue signed with this thread's original B key would fail
+        // retab (EXC_ARM_PAC_FAIL). Kill it from the kernel as before; it now
+        // sleeps on the condition variable instead of spinning.
+        kern_return_t kr = thread_terminate(signer->thread);
+        if (kr != KERN_SUCCESS) {
+            fprintf(stderr,
+                "RC DUO PAC cleanup quarantined=1 thread_terminate=0x%x\n",
+                kr);
+            return;
         }
         mach_port_deallocate(mach_task_self(), signer->thread);
-    } else if (signer->cooperativeCreated && !cooperativeExited) {
+    } else if (signer->cooperativeCreated) {
         fprintf(stderr,
             "RC DUO PAC cleanup quarantined=1 unpublished_thread=1\n");
         return;
@@ -9183,13 +9169,9 @@ static void *RCDuoCooperativePACThread(void *rawContext) {
     RCDuoCoopPACSetPhase(context, 1);
     for (;;) {
         pthread_mutex_lock(&context->mutex);
-        while (!atomic_load_explicit(&context->stop, memory_order_acquire) &&
-               atomic_load_explicit(&context->phase, memory_order_acquire) != 2)
+        while (atomic_load_explicit(&context->phase, memory_order_acquire) != 2)
             pthread_cond_wait(&context->cond, &context->mutex);
-        BOOL stop = atomic_load_explicit(&context->stop,
-                                         memory_order_acquire) != 0;
         pthread_mutex_unlock(&context->mutex);
-        if (stop) break;
         uint64_t first = atomic_load_explicit(&context->first,
                                                memory_order_relaxed);
         uint64_t firstModifier = atomic_load_explicit(
@@ -9224,16 +9206,10 @@ static void *RCDuoCooperativePACThread(void *rawContext) {
         pthread_mutex_lock(&context->mutex);
         atomic_store_explicit(&context->phase, 3, memory_order_release);
         pthread_cond_broadcast(&context->cond);
-        while (!atomic_load_explicit(&context->stop, memory_order_acquire) &&
-               atomic_load_explicit(&context->phase, memory_order_acquire) == 3)
+        while (atomic_load_explicit(&context->phase, memory_order_acquire) == 3)
             pthread_cond_wait(&context->cond, &context->mutex);
-        stop = atomic_load_explicit(&context->stop,
-                                    memory_order_acquire) != 0;
         pthread_mutex_unlock(&context->mutex);
-        if (stop) break;
     }
-    atomic_store_explicit(&context->exited, 1, memory_order_release);
-    return NULL;
 }
 
 static BOOL RCPrepareCooperativePACSigner(uint64_t selfTask,
