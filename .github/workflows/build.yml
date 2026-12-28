@@ -15,7 +15,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Intel pool: the arm64 macos-26 pool is capacity-constrained and failed
+    # to acquire a runner; the Intel image carries the same Xcode 26 SDK.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - name: Checkout
