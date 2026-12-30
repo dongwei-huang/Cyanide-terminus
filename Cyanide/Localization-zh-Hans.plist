@@ -16,6 +16,12 @@ Only add what the app can do without: anything it keeps there (drafts, downloads
 只添加应用可以舍弃的内容：其中的草稿、下载、登录状态等在清理后都会消失。</string>
 		<key>
 
+An earlier Cyanide version also listed update services as off. iOS ignores that here. Allow Updates Again removes it.</key>
+		<string>
+
+较早版本的 Cyanide 还将更新服务列为已关闭。iOS 在这里会忽略该设置。“重新允许更新”会移除它。</string>
+		<key>
+
 Custom bundle ID: %@. Re-sign the IPA with a profile for that ID before installing.</key>
 		<string>
 
@@ -28,6 +34,12 @@ Cyanide can't run here. Please uninstall it.</key>
 
 Cyanide can't run on this device yet.</key>
 		<string>Cyanide 尚无法在此设备上运行。</string>
+		<key>
+
+Installing it replaces this app.</key>
+		<string>
+
+安装它会替换此应用。</string>
 		<key>
 
 Kernel access is not active yet: Cyanide runs the chain first, so this takes noticeably longer.</key>
@@ -48,8 +60,20 @@ Largest items:</key>
 最大的项目：</string>
 		<key>
 
+On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just try again.</key>
+		<string>
+
+在 A18 / M4 设备上，运行可能导致设备重启（概率约 50%）。若发生重启，重新尝试即可。</string>
+		<key>
+
 Switched on means the daemon may run. Changes are written when you tap Save and take effect after a restart. Most daemons only run while something needs them, so “not running” doesn't mean disabled. Pull down on the list to refresh.</key>
 		<string>开启意味着守护进程可以运行。当您轻触“保存”时，更改将被写入，并在重启后生效。大多数守护进程仅在有需要时才会运行，因此“未运行”并不意味着已禁用。下拉列表以刷新。</string>
+		<key>
+
+Update settings not made by Cyanide, for example by a beta profile or another update blocker:%@</key>
+		<string>
+
+不是由 Cyanide 写入的更新设置（例如测试版描述文件或其他更新阻止工具）：%@</string>
 		<key>
 
 Updates ship as sideloadable IPAs on GitHub Releases.</key>
@@ -68,6 +92,12 @@ Warning: the saved originals were deleted, so the keypad art on this device cann
 		<string>
 
 … 仅显示前 %@ 个</string>
+		<key>
+
+⚠️ This iOS version force-enables %@: launchd starts them even when disabled.plist lists them. They cannot be turned off and are not offered here.</key>
+		<string>
+
+⚠️ 此 iOS 版本强制启用 %@：即使 disabled.plist 列出了它们，launchd 仍会启动。无法关闭，因此这里不提供相关开关。</string>
 		<key>
 Use Restore Real Location to stop it.</key>
 		<string>
@@ -94,6 +124,8 @@ Use Restore Real Location to stop it.</key>
 		<string> %lu 个文件无法放回（使用“还原”重试）。</string>
 		<key> %lu item%@ you added (folders are emptied, files deleted; anything the app keeps there, like drafts, is lost):</key>
 		<string> 你添加的 %lu 个项目（文件夹会被清空、文件会被删除；应用保存在其中的草稿等会丢失）：</string>
+		<key> (sandbox is lifted; Unix owner permissions still block uid mobile)</key>
+		<string>（沙盒已解除；Unix 所有者权限仍阻止 uid mobile）</string>
 		<key> (set by Cyanide).</key>
 		<string>（由 Cyanide 设置）。</string>
 		<key> (turn on Root Access in ⋯ to include them)</key>
@@ -148,6 +180,8 @@ Only delete files you know are safe to remove: deleting something iOS needs can 
 		<string> · 保存时禁用</string>
 		<key> · enabled when you save</key>
 		<string> · 保存时启用</string>
+		<key> · force-enabled by this iOS (cannot be disabled)</key>
+		<string> · 此 iOS 版本强制启用（无法关闭）</string>
 		<key> · incomplete scan</key>
 		<string> · 扫描不完整</string>
 		<key> · legacy disabled entry; job presence not checked</key>
@@ -452,6 +486,8 @@ Current: %@ (%03o). Enter the new mode in octal, e.g. 644 or 755.</key>
 		<string>%@ 系统项目</string>
 		<key>%@ Text</key>
 		<string>%@ 文本</string>
+		<key>%@ Wasn't Decrypted</key>
+		<string>%@ 未能解密</string>
 		<key>%@ Weather</key>
 		<string>%@ 天气</string>
 		<key>%@ Your changes are kept.</key>
@@ -468,6 +504,8 @@ Current: %@ (%03o). Enter the new mode in octal, e.g. 644 or 755.</key>
 		<string>%@ 包含特殊文件，无法导入。</string>
 		<key>%@ didn't start. Open it once, then try again.</key>
 		<string>%@ 未启动。请先打开它一次，然后重试。</string>
+		<key>%@ failed. Check the log.</key>
+		<string>%@ 失败。请查看日志。</string>
 		<key>%@ files, %@ folders</key>
 		<string>%@ 个文件，%@ 个文件夹</string>
 		<key>%@ folder%@ could not be read%@.</key>
@@ -494,6 +532,12 @@ Current: %@ (%03o). Enter the new mode in octal, e.g. 644 or 755.</key>
 		<string>%@ 已保存到“已解密的 IPA”。%@%@</string>
 		<key>%@ must be 1 or 0, not "%@".</key>
 		<string>%@必须为1或0，而非“%@”。</string>
+		<key>%@ needs kernel access, and there is no active session.
+
+%@ now? Only kernel access is acquired — no tweaks are applied. It takes about 30–60 seconds; keep Cyanide open in the foreground. A failed run can restart the device.</key>
+		<string>%@ 需要内核访问权限，但当前没有活动会话。
+
+现在%@吗？仅获取内核访问权限——不会应用任何微调。大约需要 30–60 秒；请保持 Cyanide 在前台打开。运行失败可能导致设备重启。</string>
 		<key>%@ needs kernel access, and there is no saved session.</key>
 		<string>%@ 需要内核访问，但没有已保存的会话。</string>
 		<key>%@ replaced with %@%@. Respring to see it; restart or Restore to undo.</key>
@@ -520,6 +564,10 @@ Current: %@ (%03o). Enter the new mode in octal, e.g. 644 or 755.</key>
 		<string>%@ · 使用中</string>
 		<key>%@ · Not running · shared by %@ jobs</key>
 		<string>%@ · 未运行 · 由 %@ 个作业共享</string>
+		<key>%@ · QoS %@ · priority %d/%d
+user %.3f s · system %.3f s</key>
+		<string>%@ · QoS %@ · 优先级 %d/%d
+用户态 %.3f 秒 · 内核态 %.3f 秒</string>
 		<key>%@ · Running · PID %@</key>
 		<string>%@ · 运行中 · PID %@</string>
 		<key>%@ · Running · PID %@ · shared by %@ jobs</key>
@@ -554,12 +602,16 @@ Target: %@</key>
 		<string>%@：已跳过，每次安装最多%lu张壁纸</string>
 		<key>%@: the kernel returned still-encrypted data</key>
 		<string>%@：内核返回了仍处于加密状态的数据</string>
+		<key>%@Run %@ now? No tweaks are applied, and the log is shown while it runs. It takes a minute; keep Cyanide open in the foreground.%@</key>
+		<string>%@现在运行%@吗？不会应用任何微调，运行期间会显示日志。大约需要一分钟；请保持 Cyanide 在前台打开。%@</string>
 		<key>%@Run the exploit now? No tweaks are applied, and the log is shown while it runs. It can take a while.
 
 On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just try again.</key>
 		<string>%@现在运行漏洞利用吗？不会应用任何插件，运行期间会显示日志。可能需要一些时间。
 
 在 A18 / M4 设备上，运行可能导致设备重启（概率约 50%）。如果重启了，重新试一次即可。</string>
+		<key>%d update notice%s couldn't be removed.</key>
+		<string>无法移除 %d 条更新通知。</string>
 		<key>%ld activate</key>
 		<string>%ld 个激活</string>
 		<key>%ld change%@</key>
@@ -568,10 +620,14 @@ On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just
 		<string>%ld 个停用</string>
 		<key>%ld pending changes</key>
 		<string>%ld 项待处理更改</string>
+		<key>%ld:%02ld · Keep Cyanide open until it's done.</key>
+		<string>%ld:%02ld · 完成前请保持 Cyanide 打开。</string>
 		<key>%ldd %ldh %ldm</key>
 		<string>%ld 天 %ld 小时 %ld 分</string>
 		<key>%ldh %ldm</key>
 		<string>%ld 小时 %ld 分</string>
+		<key>%llu ops · %@</key>
+		<string>%llu 次操作 · %@</string>
 		<key>%lu Apps</key>
 		<string>%lu 个应用</string>
 		<key>%lu IPA%@ — open to share or delete</key>
@@ -606,6 +662,8 @@ On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just
 		<string>%lu 个文件已还原，%lu 个文件在 %.1f 秒内还原失败：%@。原始备份将被保留。</string>
 		<key>%lu file(s) written, %lu failed in %.1fs%@.%@ Failures: %@.</key>
 		<string>%lu 个文件已写入，%lu 个在 %.1f 秒内失败%@。%@失败：%@。</string>
+		<key>%lu force-enabled by iOS 27</key>
+		<string>iOS 27 强制启用 %lu 个</string>
 		<key>%lu hidden item%@ (root). The ⋯ menu can show them.</key>
 		<string>%lu 个隐藏项目（root）。可在 ⋯ 菜单中显示它们。</string>
 		<key>%lu hidden or inaccessible item%@. The ⋯ menu can show them.</key>
@@ -614,6 +672,8 @@ On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just
 		<string>%lu 个项目</string>
 		<key>%lu keys in CacheExtra. Long-press a row to copy it. %@</key>
 		<string>CacheExtra 中的 %lu 个键。长按一行即可复制。%@</string>
+		<key>%lu names</key>
+		<string>%lu 个名称</string>
 		<key>%lu of %lu</key>
 		<string>%lu / %lu</string>
 		<key>%lu of %lu disabled</key>
@@ -622,6 +682,8 @@ On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just
 		<string>已删除 %lu 个原始文件。“恢复原始数字”现在没有可写回的内容。</string>
 		<key>%lu package%@</key>
 		<string>%lu 个软件包</string>
+		<key>%lu processes · %lu threads</key>
+		<string>%lu 个进程 · %lu 个线程</string>
 		<key>%lu running</key>
 		<string>%lu 个运行中</string>
 		<key>%lu saved original(s) could not be read and are not in this archive. Export the rest now, then retry on a device that still has them.</key>
@@ -650,6 +712,8 @@ On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just
 		<string>，以 root 身份读取</string>
 		<key>1 app selected.</key>
 		<string>已选择 1 个应用。</string>
+		<key>1 name</key>
+		<string>1 个名称</string>
 		<key>1. Create a public GitHub repo
 2. Add your .js tweak files
 3. Add a JSON file (e.g. tweaks.json)
@@ -714,6 +778,8 @@ var ui = r_msg2(
   "colorWithCIColor:", ci);
 r_msg2_main(view, "setBackgroundColor:", ui);
 r_msg2(str, "release");</string>
+		<key>&lt;%lu bytes&gt;</key>
+		<string>&lt;%lu 字节&gt;</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
 		<key>A Location Services change is already in progress.</key>
@@ -748,6 +814,8 @@ Save anything open and restart the iPhone proactively; a controlled reboot beats
 		<string>某链接要求 Cyanide 更改定位服务。链接功能已关闭，因此未做任何更改。请改用控制中心开关或快捷指令操作，或在“设置 → 启动选项 → 定位服务链接”中开启链接功能。</string>
 		<key>A link asked Cyanide to respring or reboot. These links are off, so nothing happened. Use the Control Center buttons or the Shortcuts actions instead, or turn on Settings → Launch Options → Respring and reboot links.</key>
 		<string>某链接要求 Cyanide 注销或重启。这些链接已关闭，因此未做任何更改。请改用控制中心按钮或快捷指令操作，或开启“设置 → 启动选项 → Respring 和重启链接”。</string>
+		<key>A name can't be empty or very long.</key>
+		<string>名称不能为空，也不能过长。</string>
 		<key>A new release of Cyanide is available.
 
 Latest: %@
@@ -760,6 +828,8 @@ Installed: %@</key>
 		<string>此请求已被更新的定位服务请求取代。</string>
 		<key>A newer refresh of this source replaced this one.</key>
 		<string>该软件源已刷新出更新的版本，替换了本次结果。</string>
+		<key>A page holds as many icons as the portrait grid. If the landscape grid has fewer places, the last icons on a full page only appear in portrait. The iPad's Dock sizes itself. Page defaults are %ld icons on page one and %ld on later pages.</key>
+		<string>一页可容纳与竖屏网格相同数量的图标。如果横屏网格位置较少，满页最后的图标只会在竖屏显示。iPad 的程序坞会自动调整大小。页面默认值为第一页 %ld 个图标、后续页面 %ld 个图标。</string>
 		<key>A page of the font couldn't be mapped writable.</key>
 		<string>无法将字体的一页映射为可写。</string>
 		<key>A previously widened keypad folder could not be restored; no new style was written.</key>
@@ -812,6 +882,10 @@ Use log() to print to Cyanide's Log tab. Use r_msg2_main() instead of r_msg2() f
 		<string>仅限 A18/M4。pe_v3 是默认路径：它会暂存 2 GB 内存，寻找一个映射，在有限次未验证读取后停止，并在已验证的页面上重试而不是重新搜寻——几乎所有的 aperture 崩溃都发生在搜寻阶段。pe_v1 保留为显式的兼容/调试选项，现在带有有界搜索与外部读取上限。pe_v2 是旧版回退方案。</string>
 		<key>A19 family</key>
 		<string>A19 系列</string>
+		<key>APFS chmod of temp disabled.plist to %o failed (see [APFS-T])</key>
+		<string>临时 disabled.plist 的 APFS chmod 设为 %o 失败（参见 [APFS-T]）</string>
+		<key>APFS chown of temp disabled.plist to %u:%u failed (see [APFS-T])</key>
+		<string>临时 disabled.plist 的 APFS chown 设为 %u:%u 失败（参见 [APFS-T]）</string>
 		<key>About</key>
 		<string>关于</string>
 		<key>Access</key>
@@ -878,6 +952,10 @@ slider — 带范围的数值滑块
 // @param: slider | radius | Blur | 5.0 | 0.0-10.0
 
 默认值会在首次安装时自动填入。当滑块处于声明的默认值时，会显示“(Def)”标记。</string>
+		<key>Add Carrier</key>
+		<string>添加运营商</string>
+		<key>Add Carrier…</key>
+		<string>添加运营商…</string>
 		<key>Add Item</key>
 		<string>添加项目</string>
 		<key>Add Key</key>
@@ -956,6 +1034,8 @@ iOS 26：遍历真实的 SBIconListView/SBIconView 层级并逐个图标调整 f
 		<string>全部软件包</string>
 		<key>All configured sources failed to refresh.</key>
 		<string>所有已配置的软件源均刷新失败。</string>
+		<key>All crash logs Cyanide can reach are deleted and can't be recovered. If you want to report a crash or a restart, save its log first. Apps, documents and settings are not touched.</key>
+		<string>Cyanide 能访问的所有崩溃日志都会被删除且无法恢复。如果想报告崩溃或重启问题，请先保存日志。应用、文稿和设置不会受影响。</string>
 		<key>All tweaks applied in-session.</key>
 		<string>所有插件已在当前会话中应用。</string>
 		<key>Allow Updates Again</key>
@@ -980,6 +1060,8 @@ iOS 26：遍历真实的 SBIconListView/SBIconView 层级并逐个图标调整 f
 		<string>始终选择</string>
 		<key>Amperage</key>
 		<string>电流</string>
+		<key>An earlier change isn't cleaned up yet. Restart, then try again.</key>
+		<string>先前的更改尚未清理完毕。请重启设备后重试。</string>
 		<key>An earlier run didn't finish cleanly, so Cyanide can't run again until the device restarts.
 
 By hand: Settings → General → Shut Down, then turn the device on again.
@@ -994,6 +1076,8 @@ With one tap: make a shortcut named “Restart Device” with the Shut Down acti
 		<string>安装仍在进行中。</string>
 		<key>An item with that name already exists.</key>
 		<string>已存在同名项目。</string>
+		<key>An update notice has no client identifier.</key>
+		<string>某条更新通知没有客户端标识符。</string>
 		<key>Another Cyanide action is running. Try again in a moment.</key>
 		<string>另一个 Cyanide 操作正在运行。请稍后再试。</string>
 		<key>Another Cyanide action is still running. Try again in a moment.</key>
@@ -1004,10 +1088,14 @@ With one tap: make a shortcut named “Restart Device” with the Shut Down acti
 		<string>另一个定位服务请求先到达。</string>
 		<key>Another action is already running. Try again when it has finished.</key>
 		<string>另一个操作正在运行。请等待其完成后再试。</string>
+		<key>Another action is finishing — reading the list automatically…</key>
+		<string>另一项操作正在完成——正在自动读取列表…</string>
 		<key>Another action is running. Try again in a moment.</key>
 		<string>另一个操作正在运行。请稍后再试。</string>
 		<key>Another action is running. Try again when it has finished.</key>
 		<string>另一个操作正在运行。请等待其完成后再试。</string>
+		<key>Another action is still running. Pull down to refresh when it has finished.</key>
+		<string>另一项操作仍在运行。完成后请下拉刷新。</string>
 		<key>Another program changed the file while it was being saved, so what is in it now may not be your edit. Reload to see the current contents before trying again.</key>
 		<string>保存过程中另一个程序修改了该文件，因此其中当前内容可能不是你的编辑结果。请重新加载查看当前内容后再试。</string>
 		<key>Another run is in progress. Try again when it has finished.</key>
@@ -1016,10 +1104,14 @@ With one tap: make a shortcut named “Restart Device” with the Shut Down acti
 		<string>应用</string>
 		<key>App %@ · Data %@%@</key>
 		<string>应用 %@ · 数据 %@%@</string>
+		<key>App Caches</key>
+		<string>应用缓存</string>
 		<key>App Decrypt</key>
 		<string>应用解密</string>
 		<key>App Icon</key>
 		<string>应用图标</string>
+		<key>App Limit marks can only be removed on installed .app bundles.</key>
+		<string>只能为已安装的 .app 包移除 App 限额标记。</string>
 		<key>App Picker</key>
 		<string>应用选择器</string>
 		<key>App Size</key>
@@ -1166,8 +1258,12 @@ The restored setting is saved by iOS and stays after a respring. Turning this of
 		<string>可用存储空间。</string>
 		<key>Axon Lite</key>
 		<string>Axon Lite</string>
+		<key>BETA</key>
+		<string>测试版</string>
 		<key>Back</key>
 		<string>返回</string>
+		<key>Background</key>
+		<string>后台</string>
 		<key>Backup failed: %@</key>
 		<string>备份失败：%@</string>
 		<key>Backups</key>
@@ -1178,6 +1274,8 @@ The restored setting is saved by iOS and stays after a respring. Turning this of
 		<string>电池 %</string>
 		<key>Battery Temp</key>
 		<string>电池温度</string>
+		<key>Battery details need kernel access. Tap to start a run.</key>
+		<string>电池详情需要内核访问权限。轻点以开始运行。</string>
 		<key>Battery sensor temperature.</key>
 		<string>电池传感器温度。</string>
 		<key>Battery temp</key>
@@ -1228,8 +1326,14 @@ Warning: this can affect more than maps. Location-tied system behavior, includin
 		<string>媒体播放时阻止 — 开发中</string>
 		<key>Block in Low Power Mode — In progress</key>
 		<string>低电量模式下阻止 — 开发中</string>
+		<key>Block updates first. Remove Update Notice is only available while updates are blocked.</key>
+		<string>请先阻止更新。“移除更新通知”仅在更新被阻止时可用。</string>
+		<key>Block updates first. This action is only available while updates are blocked.</key>
+		<string>请先阻止更新。此操作仅在更新被阻止时可用。</string>
 		<key>Blockers</key>
 		<string>阻止条件</string>
+		<key>Blocks or restores the launchd jobs that run over-the-air system updates. Tap Disable OTA Updates to block them or Enable OTA Updates to restore them — like Lock Screen Duration these are manual actions, written immediately with no Run or Apply step, and the state persists across reboots. Read Current Status reports whether the update daemons are currently blocked. If kernel access isn't active yet, Cyanide asks before running Terminus and shows the exploit log and OTA progress. Edits launchd disabled.plist; a reboot or userspace restart is required for changes to take effect. A failed or partial write can affect which system services start, so use this at your own risk.</key>
+		<string>阻止或恢复通过空中下载（OTA）运行系统更新的 launchd 任务。轻点“禁用 OTA 更新”即可阻止，或轻点“启用 OTA 更新”恢复——与“锁屏时长”一样，这些是手动操作，立即写入，无需运行或应用步骤，状态在重启后依然保留。“读取当前状态”会报告更新守护进程当前是否被阻止。如果内核访问尚未激活，Cyanide 会先询问是否运行 Terminus，并显示漏洞利用日志和 OTA 进度。此操作会编辑 launchd 的 disabled.plist；需要重启（或用户态重启）才能生效。写入失败或不完整可能影响哪些系统服务启动，因此请自行承担风险。</string>
 		<key>Blocks or restores the launchd jobs that run over-the-air system updates. Tap Disable OTA Updates to block them or Enable OTA Updates to restore them — like Lock Screen Duration these are manual actions, written immediately with no Run or Apply step, and the state persists across reboots. Read Current Status reports whether the update daemons are currently blocked. Run the chain at least once first so kernel access is active. Edits launchd disabled.plist; a reboot or userspace restart is required for changes to take effect.</key>
 		<string>屏蔽或恢复运行空中（OTA）系统更新的 launchd 任务。点击“禁用 OTA 更新”将其屏蔽，或点击“启用 OTA 更新”恢复——与“锁屏时长”一样，这些是手动操作，立即写入，无需“运行”或“应用”步骤，且状态在重启后保持。“读取当前状态”会报告更新守护进程当前是否被屏蔽。请先至少运行一次内核链，使内核访问处于活动状态。该操作会编辑 launchd 的 disabled.plist；需要重启或用户空间重启后更改才会生效。</string>
 		<key>Bluetooth, Wi-Fi, Location, Email and Message automations always show "Running your automation", and Shortcuts isn't listed in Settings › Notifications, so it can't be turned off there. Hide Automation Banners turns Shortcuts' notifications off, as that switch would; the automations still run. Like OTA Updates this is a manual action with no Run or Apply step: iOS saves the setting, so it stays after respring and reboot. It also hides Shortcuts' other notifications ("Notify When Run", errors). Show Automation Banners turns them back on. Run the chain at least once first so kernel access is active.</key>
@@ -1278,6 +1382,8 @@ On A18 / M4 a run can reboot the device, and resolving the RemoteCall offsets ca
 		<string>构建你自己的 JS 插件</string>
 		<key>Build a JS Tweak</key>
 		<string>构建 JS 插件</string>
+		<key>Build the IPA</key>
+		<string>构建 IPA</string>
 		<key>Built into this device.</key>
 		<string>内置于此设备中。</string>
 		<key>Built-in Apps (%lu)</key>
@@ -1288,6 +1394,8 @@ On A18 / M4 a run can reboot the device, and resolving the RemoteCall offsets ca
 		<string>未找到内置的 Info.plist。</string>
 		<key>Bundled iOS 6 plist was not found.</key>
 		<string>未找到内置的 iOS 6 plist。</string>
+		<key>CPU Time</key>
+		<string>CPU 时间</string>
 		<key>CPU: %.1f%% busy</key>
 		<string>CPU：%.1f%% 占用</string>
 		<key>CPU: —</key>
@@ -1322,6 +1430,8 @@ Reported sizes are logical file sizes; actual recovered storage can differ. Apps
 		<string>通话录音提示音</string>
 		<key>Call Recording Sound</key>
 		<string>通话录音提示音</string>
+		<key>Call recording sounds silenced.</key>
+		<string>通话录音提示音已静音。</string>
 		<key>Can't Change Icon</key>
 		<string>无法更改图标</string>
 		<key>Can't Paste</key>
@@ -1346,6 +1456,12 @@ Reported sizes are logical file sizes; actual recovered storage can differ. Apps
 		<string>无法加入安装队列</string>
 		<key>Capacity</key>
 		<string>容量</string>
+		<key>Capture Failed</key>
+		<string>捕获失败</string>
+		<key>Capture Snapshot</key>
+		<string>捕获快照</string>
+		<key>Capturing process trace…</key>
+		<string>正在捕获进程跟踪…</string>
 		<key>CarPlay didn't change. Check the Log.</key>
 		<string>CarPlay 未发生变化。请查看日志。</string>
 		<key>CarPlay is taking longer than expected. Check the Log.</key>
@@ -1360,6 +1476,14 @@ Reported sizes are logical file sizes; actual recovered storage can differ. Apps
 		<string>在车辆断开连接之前，CarPlay 无需 Siri 也能工作。</string>
 		<key>Card image replaced. Respring or reopen Wallet to see it.</key>
 		<string>卡片图片已替换。注销或重新打开钱包即可看到。</string>
+		<key>Carrier Alias</key>
+		<string>运营商别名</string>
+		<key>Carrier Names</key>
+		<string>运营商名称</string>
+		<key>Carrier name</key>
+		<string>运营商名称</string>
+		<key>Carriers</key>
+		<string>运营商</string>
 		<key>Categories</key>
 		<string>类别</string>
 		<key>Celsius</key>
@@ -1408,6 +1532,20 @@ Respring or reboot after applying before you try to pair.</key>
 应用后请先注销或重启，再尝试配对。</string>
 		<key>Changes the watchOS pairing range saved on this iPhone.
 
+Most people should tap Use watchOS Range 99/23/10/6, then Apply Pairing Override. These are pairing protocol generations, not Apple Watch model numbers. 99 raises the watchOS pairing ceiling. 23 keeps the generation-23 setup protocol accepted. 10 and 6 leave the legacy chip and multi-watch floors at their normal values.
+
+Apple Watch Ultra 3 cannot pair on iOS versions below 26 at this time.
+
+This edits a system pairing file; Cyanide saves a .cyanide.bak backup beside it. The edit can fail or only partly apply, so use it at your own risk. Respring or reboot after applying before you try to pair.</key>
+		<string>更改保存在此 iPhone 上的 watchOS 配对范围。
+
+大多数人应轻点“使用 watchOS 范围 99/23/10/6”，然后轻点“应用配对覆盖”。这些是配对协议代际，而不是 Apple Watch 型号编号。99 提高 watchOS 配对上限。23 保持接受第 23 代设置协议。10 和 6 让旧芯片和多手表下限保持默认值。
+
+Apple Watch Ultra 3 目前无法在低于 iOS 26 的版本上配对。
+
+此操作会编辑系统配对文件；Cyanide 会在其旁边保存一个 .cyanide.bak 备份。编辑可能失败或仅部分生效，因此请自行承担风险。应用后请注销或重启再尝试配对。</string>
+		<key>Changes the watchOS pairing range saved on this iPhone.
+
 Most people should use watchOS Range 99/23/10/6 in Settings, then apply the override. These are pairing protocol generations, not Apple Watch model numbers. 99 raises the watchOS pairing ceiling. 23 keeps the generation-23 setup protocol accepted. 10 and 6 leave the legacy chip and multi-watch floors at their normal values.
 
 Apple Watch Ultra 3 cannot pair on iOS versions below 26 at this time.
@@ -1430,8 +1568,12 @@ Respring or reboot after installing or removing the override before trying to pa
 		<string>导入运行期间更改被锁定。</string>
 		<key>Changes what iOS believes this device can do, by editing the MobileGestalt cache. A wrong value can break features or, in rare cases, stop the device from starting until it is restored. Every write is backed up (Documents/MobileGestalt), and Restore Original undoes everything.</key>
 		<string>通过编辑 MobileGestalt 缓存，更改iOS认为此设备可以执行的操作。错误的值可能会导致功能失效，或者在极少数情况下，会导致设备无法启动，直到恢复为止。每次写入都会进行备份（Documents/MobileGestalt），而“恢复原始”会撤销所有操作。</string>
+		<key>Changing the bundle ID</key>
+		<string>正在修改 Bundle ID</string>
 		<key>Charge</key>
 		<string>电量</string>
+		<key>Charge and power are current. The other values are the latest entry in iOS's battery log.</key>
+		<string>电量与电源为当前值。其他数值来自 iOS 电池日志的最新条目。</string>
 		<key>Charging</key>
 		<string>充电中</string>
 		<key>Check Failed</key>
@@ -1442,10 +1584,14 @@ Respring or reboot after installing or removing the override before trying to pa
 		<string>正在检查 %@…</string>
 		<key>Checking Crash Logs</key>
 		<string>正在检查崩溃日志…</string>
+		<key>Checking OTA status</key>
+		<string>正在检查 OTA 状态</string>
 		<key>Checking Running Apps</key>
 		<string>正在检查运行中的应用…</string>
 		<key>Checking for Updates…</key>
 		<string>正在检查更新…</string>
+		<key>Checking the app</key>
+		<string>正在检查应用</string>
 		<key>Chicago</key>
 		<string>芝加哥</string>
 		<key>Chinese WLAN (WAPI)</key>
@@ -1476,6 +1622,14 @@ Respring or reboot after installing or removing the override before trying to pa
 		<string>选择要移除卡片的应用程序。</string>
 		<key>Choose the weather display language.</key>
 		<string>选择天气显示语言。</string>
+		<key>Choose what each carrier should be called.</key>
+		<string>选择每个运营商要显示的名称。</string>
+		<key>Choose what to remove, then tap Apply. Highlights are the bright edges around the glass. It needs a respring to show, and stays after respring and reboot until you restore it. Apps keep their glass.
+
+Credits: Facet by huamidev, Nugget by leminlimez.</key>
+		<string>选择要移除的内容，然后轻点“应用”。高光是玻璃边缘周围的亮边。需要注销后才会显示，且在注销和重启后仍会保留，直到你恢复。App 自身的玻璃效果不受影响。
+
+致谢：Facet（huamidev）、Nugget（leminlimez）。</string>
 		<key>Classic</key>
 		<string>经典</string>
 		<key>Classic ✓</key>
@@ -1508,16 +1662,22 @@ Respring or reboot after installing or removing the override before trying to pa
 		<string>清除已选主题</string>
 		<key>Clear Selected Video</key>
 		<string>清除已选视频</string>
+		<key>Clearing %@ failed.</key>
+		<string>清除 %@ 失败。</string>
 		<key>Clears the floor; offers a respring to apply.</key>
 		<string>清除该下限；并提示注销以应用。</string>
 		<key>Close</key>
 		<string>关闭</string>
 		<key>Close Cyanide</key>
 		<string>关闭 Cyanide</string>
+		<key>Close Cyanide and open it again, then run again.</key>
+		<string>请关闭 Cyanide 后重新打开，再次运行。</string>
 		<key>Close Cyanide?</key>
 		<string>关闭 Cyanide？</string>
 		<key>Closed</key>
 		<string>已关闭</string>
+		<key>Close…</key>
+		<string>关闭…</string>
 		<key>Coefficient</key>
 		<string>系数</string>
 		<key>Color</key>
@@ -1548,6 +1708,8 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>确认%ld项更改</string>
 		<key>Confirm 1 Change</key>
 		<string>确认 1 项更改</string>
+		<key>Connect to the Home Screen</key>
+		<string>连接到主屏幕</string>
 		<key>Connected, not charging</key>
 		<string>已连接，未充电</string>
 		<key>Connecting</key>
@@ -1558,6 +1720,8 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>内容</string>
 		<key>Continue</key>
 		<string>继续</string>
+		<key>Continuing with %@…</key>
+		<string>正在继续执行%@…</string>
 		<key>Controlled panic on injection wedge</key>
 		<string>注入卡死时受控崩溃（panic）</string>
 		<key>Copied</key>
@@ -1574,8 +1738,12 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>复制路径</string>
 		<key>Copy Value</key>
 		<string>复制值</string>
+		<key>Copy-on-write faults</key>
+		<string>写时复制故障</string>
 		<key>Core Animation's frame-rate and GPU overlay. Stays on until you turn it off or restart the device.</key>
 		<string>Core Animation 的帧率与 GPU 悬浮层。保持开启直到你关闭它或重启设备。</string>
+		<key>CoreFollowUp isn't available in SpringBoard.</key>
+		<string>SpringBoard 中无法使用 CoreFollowUp。</string>
 		<key>CoreLocation static point simulation</key>
 		<string>CoreLocation 静态位置模拟</string>
 		<key>CoreMaterial couldn't load the recipes.</key>
@@ -1584,6 +1752,8 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>未找到CoreMaterial的配方缓存。请查看日志。</string>
 		<key>Could Not Pack Originals</key>
 		<string>无法打包原始文件</string>
+		<key>Could not change OTA updates. Check the log above for [OTA], [SBX-T] and [APFS-T] lines.</key>
+		<string>无法更改 OTA 更新。请查看上方日志中的 [OTA]、[SBX-T] 和 [APFS-T] 行。</string>
 		<key>Could not close an extracted archive file.</key>
 		<string>无法关闭解压出的归档文件。</string>
 		<key>Could not create an archive directory entry.</key>
@@ -1598,6 +1768,8 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>无法加载 liblzma 解码器符号。</string>
 		<key>Could not load zlib inflate symbols.</key>
 		<string>无法加载 zlib 解压符号。</string>
+		<key>Could not open Wallet cards: %@</key>
+		<string>无法打开钱包卡片：%@</string>
 		<key>Could not open the SpringBoard channel. Nothing was changed.</key>
 		<string>无法打开 SpringBoard 通道。未做任何更改。</string>
 		<key>Could not open the selected archive(s):
@@ -1608,8 +1780,20 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 %@</string>
 		<key>Could not parse the release feed.</key>
 		<string>无法解析发布信息。</string>
+		<key>Could not read %@: %@</key>
+		<string>无法读取 %@：%@</string>
+		<key>Could not read OTA status — disabled.plist is unreadable or corrupt.</key>
+		<string>无法读取 OTA 状态——disabled.plist 不可读或已损坏。</string>
 		<key>Could not read OTA status — filesystem access was denied.</key>
 		<string>无法读取 OTA 状态——文件系统访问被拒绝。</string>
+		<key>Could not read OTA status — no filesystem access. Run Terminus, then try again.</key>
+		<string>无法读取 OTA 状态——没有文件系统访问权限。请运行 Terminus 后重试。</string>
+		<key>Could not read Wallet cards.</key>
+		<string>无法读取钱包卡片。</string>
+		<key>Could not read Wallet cards: %@</key>
+		<string>无法读取钱包卡片：%@</string>
+		<key>Could not read app containers: %@</key>
+		<string>无法读取应用容器：%@</string>
 		<key>Could not read the supervision state — filesystem access was denied.</key>
 		<string>无法读取监管状态——文件系统访问被拒绝。</string>
 		<key>Could not read the value — the SpringBoard channel wasn't available.</key>
@@ -1620,6 +1804,8 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>无法刷新该软件源。</string>
 		<key>Could not rewrite %@.</key>
 		<string>无法重写%@。</string>
+		<key>Could not temporarily grant access to the app bundle (APFS chown failed).</key>
+		<string>无法临时授予应用包访问权限（APFS chown 失败）。</string>
 		<key>Could not unlock /private/var read/write access.</key>
 		<string>无法解锁/private/var的读/写权限。</string>
 		<key>Could not write %@.</key>
@@ -1672,12 +1858,16 @@ This is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes
 		<string>无法读取此文件夹。</string>
 		<key>Couldn't write %@: %s</key>
 		<string>无法写入 %@：%s</string>
+		<key>Counters are cumulative for this process.</key>
+		<string>计数器为此进程的累计值。</string>
 		<key>Counting…</key>
 		<string>正在统计…</string>
 		<key>Counting… %@ items, %@ so far</key>
 		<string>正在统计…共 %@ 个项目，已计 %@</string>
 		<key>Counts toward the limit</key>
 		<string>计入限制</string>
+		<key>Crash Log Cleaner</key>
+		<string>崩溃日志清理器</string>
 		<key>Crash Logs</key>
 		<string>崩溃日志</string>
 		<key>Crash Logs (%lu)</key>
@@ -1728,6 +1918,8 @@ Host it at any HTTPS URL. Users paste this URL into Cyanide's Sources tab.</key>
 }
 
 将其托管在任意 HTTPS URL。用户将该 URL 粘贴到 Cyanide 的“软件源”标签页中。</string>
+		<key>Cumulative for the lifetime of this process.</key>
+		<string>此进程整个生命周期内的累计值。</string>
 		<key>Current</key>
 		<string>电流</string>
 		<key>Current (with unsaved changes)</key>
@@ -1774,6 +1966,16 @@ The Watusi WhatsApp duplicate is selected by default for the optional Dock move;
 		<string>将背光渐变时长降为零，使显示屏在锁定和解锁时瞬间亮起或熄灭。</string>
 		<key>Cyanide %@ — Contact</key>
 		<string>Cyanide %@ — 联系我们</string>
+		<key>Cyanide can't run again until the device restarts.
+
+By hand: Settings → General → Shut Down, then turn the device on again.
+
+With one tap: make a shortcut named “Restart Device” with the Shut Down action set to Restart. Run Shortcut then starts it from here.</key>
+		<string>设备重启前 Cyanide 无法再次运行。
+
+手动操作：设置 → 通用 → 关机，然后再开机。
+
+一键操作：创建名为“Restart Device”的快捷指令，将“关机”操作设为“重新启动”。随后运行“快捷指令”即可从这里启动。</string>
 		<key>Cyanide couldn't ask the system to reboot. It needs kernel access from an earlier Run.</key>
 		<string>Cyanide 无法请求系统重启。它需要之前运行获得的内核访问权限。</string>
 		<key>Cyanide couldn't ask the system to reboot. It needs kernel access from an earlier Run; run Cyanide, then try again, or restart the device yourself. Details are in the log.</key>
@@ -1782,8 +1984,16 @@ The Watusi WhatsApp duplicate is selected by default for the optional Dock move;
 Cyanide %@ · iOS %@ · %@</key>
 		<string>Cyanide 诊断日志
 Cyanide %@ · iOS %@ · %@</string>
+		<key>Cyanide has a kernel profile for this device and build (%s)%s, but it has not been tested on a phone yet. A run may fail or restart the phone. Please send the log either way. You can turn this off here at any time.</key>
+		<string>Cyanide 已有此设备与版本的内核配置（%s）%s，但尚未在手机上测试。运行可能失败或导致手机重启。无论结果如何，请发送日志。你可以随时在此关闭。</string>
 		<key>Cyanide has no saved kernel access (for example after a restart). Open Cyanide and run it once, then try again.</key>
 		<string>Cyanide 没有已保存的内核访问（例如重启后）。请打开 Cyanide 运行一次，然后重试。</string>
+		<key>Cyanide hasn't been tested on this device and iOS build. A run may fail or restart it.
+
+Cyanide closes now. Open it again to start. You can turn Experimental off in Settings, System Info.</key>
+		<string>Cyanide 尚未在此设备和 iOS 版本上测试。运行可能失败或导致设备重启。
+
+Cyanide 即将关闭。请重新打开以开始。你可以在“设置 → 系统信息”中关闭实验模式。</string>
 		<key>Cyanide is a limited tweak environment. Session tweaks reset on reboot, while a few packages intentionally modify local system files and may persist until restored. Backups are best-effort only. Use these tools only where you have permission, understand the legal and service-rule impact, and accept the risk. Live tweaks like StatBar and Axon Lite stop if you force-quit Cyanide. A progress log opens while changes apply; tap Hide to dismiss.</key>
 		<string>Cyanide 是一个受限的插件环境。会话级插件在重启后重置，少数软件包会有意修改本地系统文件并可能一直保留直到恢复。备份仅为尽力而为。请仅在获得许可、了解法律与服务条款影响并自担风险的情况下使用这些工具。强退 Cyanide 会使 StatBar、Axon Lite 等实时插件停止。应用更改时会打开进度日志；点击“隐藏”可关闭。</string>
 		<key>Cyanide is closing from the previous run. Try again in a few seconds.</key>
@@ -1800,6 +2010,8 @@ Cyanide %@ · iOS %@ · %@</string>
 		<string>Cyanide现在默认为“最快”应用速度，这可以缩短远程调用之间的等待时间。切换到“最快”？您可以随时在“设置”→“启动选项”中更改此设置。</string>
 		<key>Cyanide opens SpringBoard to reach other apps' folders. This takes a few seconds the first time after Cyanide starts.</key>
 		<string>Cyanide 会打开 SpringBoard 来访问其他应用的文件夹。Cyanide 启动后第一次执行需要几秒钟。</string>
+		<key>Cyanide runs on exact iOS 27.0 to 27.2.1 device and build pairs with a kernel profile.</key>
+		<string>Cyanide 仅可在拥有内核配置的精确 iOS 27.0 至 27.2.1 设备与版本组合上运行。</string>
 		<key>Cyanide saves a keypad original the first time a style writes over it. Nothing has been saved yet — apply a style first, then export before reinstalling Cyanide.</key>
 		<string>Cyanide 会在某个样式首次覆盖键盘时保存原始文件。目前尚未保存任何内容——请先应用一个样式，然后在重装 Cyanide 之前导出。</string>
 		<key>Cyanide waits after each remote call so SpringBoard can settle. Compatible waits 50 ms, Fast 5 ms, Fastest only after calls that leave work running. Most of a tweak's apply time is this wait — Double Tap to Lock spends about 13 waits per Home Screen page. Drop to Fast first; if tweaks still apply correctly, try Fastest. Go back to Compatible if anything misbehaves.</key>
@@ -1856,10 +2068,14 @@ Cyanide %@ · iOS %@ · %@</string>
 		<string>解密</string>
 		<key>Decrypt %@?</key>
 		<string>解密 %@？</string>
+		<key>Decrypt the code</key>
+		<string>解密代码</string>
 		<key>Decrypted IPAs</key>
 		<string>已解密的 IPA</string>
 		<key>Decrypting </key>
 		<string>正在解密 </string>
+		<key>Decrypting %@</key>
+		<string>正在解密 %@</string>
 		<key>Decrypting %@…</key>
 		<string>正在解密 %@…</string>
 		<key>Decryption Failed</key>
@@ -1880,6 +2096,8 @@ Cyanide %@ · iOS %@ · %@</string>
 		<string>删除所有原始文件？</string>
 		<key>Delete Backups</key>
 		<string>删除备份</string>
+		<key>Delete Crash Logs?</key>
+		<string>删除崩溃日志？</string>
 		<key>Delete becomes available in %lds…
 
 %@</key>
@@ -1912,6 +2130,8 @@ Stays on until you lock it again or Cyanide restarts.</key>
 		<string>诊断</string>
 		<key>Dictionary</key>
 		<string>词典</string>
+		<key>Did throttle</key>
+		<string>曾触发降频</string>
 		<key>Didn't terminate</key>
 		<string>未能终止</string>
 		<key>Digit %@ Saved</key>
@@ -1962,6 +2182,8 @@ Version 1.2 moves the controls into Settings; 1.1 added Read Current Status.</ke
 		<string>放弃更改？</string>
 		<key>Discard all pending activation / deactivation changes.</key>
 		<string>放弃所有待处理的启用和停用更改。</string>
+		<key>Disconnect from the Home Screen</key>
+		<string>断开与主屏幕的连接</string>
 		<key>Disk %@</key>
 		<string>磁盘 %@</string>
 		<key>Disk --</key>
@@ -2046,8 +2268,12 @@ Pick a level in the Settings tab.</key>
 		<string>动态</string>
 		<key>Dynamic Stage Lite</key>
 		<string>动态舞台 Lite</string>
+		<key>EXPERIMENTAL</key>
+		<string>实验性</string>
 		<key>Edit</key>
 		<string>编辑</string>
+		<key>Edit Names…</key>
+		<string>编辑名称…</string>
 		<key>Eligibility</key>
 		<string>资格条件</string>
 		<key>Empty folder.</key>
@@ -2062,12 +2288,20 @@ Pick a level in the Settings tab.</key>
 		<string>允许修改？</string>
 		<key>Enable Debug Overlay</key>
 		<string>启用调试悬浮层</string>
+		<key>Enable Experimental</key>
+		<string>启用实验模式</string>
+		<key>Enable Experimental Mode</key>
+		<string>启用实验模式</string>
+		<key>Enable Experimental mode?</key>
+		<string>启用实验模式？</string>
 		<key>Enable OTA Updates</key>
 		<string>启用 OTA 更新</string>
 		<key>Enable Pending</key>
 		<string>等待启用</string>
 		<key>Enable Upside Down</key>
 		<string>启用上下颠倒</string>
+		<key>Enable and Close</key>
+		<string>启用并关闭</string>
 		<key>Enable changes</key>
 		<string>启用更改</string>
 		<key>Enable or disable over-the-air system updates</key>
@@ -2094,6 +2328,8 @@ Pick a level in the Settings tab.</key>
 		<string>请输入一个数字，例如 1.5。</string>
 		<key>Enter a plain number, then try again.</key>
 		<string>请输入一个纯数字，然后重试。</string>
+		<key>Enter a whole number between −9223372036854775808 and 9223372036854775807.</key>
+		<string>请输入 −9223372036854775808 到 9223372036854775807 之间的整数。</string>
 		<key>Enter a whole number.</key>
 		<string>输入一个整数。</string>
 		<key>Enter decimal degrees, or paste a pair like 40.7128, -74.0060 or 北纬39.9042，东经116.4074.</key>
@@ -2108,10 +2344,26 @@ Pick a level in the Settings tab.</key>
 		<string>精确坐标</string>
 		<key>Exact coordinates</key>
 		<string>精确坐标</string>
+		<key>Executable</key>
+		<string>可执行文件</string>
+		<key>Executable UUID</key>
+		<string>可执行文件 UUID</string>
 		<key>Executes custom .js code</key>
 		<string>执行自定义 .js 代码</string>
 		<key>Experimental</key>
 		<string>实验性</string>
+		<key>Experimental Enabled</key>
+		<string>实验模式已启用</string>
+		<key>Experimental mode</key>
+		<string>实验模式</string>
+		<key>Experimental mode runs Cyanide with an untested kernel profile for this device and build. It may fail or restart the phone. Please send the log either way.</key>
+		<string>实验模式会使用尚未在此设备与版本上测试的内核配置运行 Cyanide。可能失败或导致手机重启。无论结果如何，请发送日志。</string>
+		<key>Experimental mode runs Cyanide with offsets from the ios-offsets-db project that have not been tested on a phone yet. It may fail or restart the phone. Please send the log either way.</key>
+		<string>实验模式会使用 ios-offsets-db 项目中尚未在手机上测试的偏移运行 Cyanide。可能失败或导致手机重启。无论结果如何，请发送日志。</string>
+		<key>Experimental, off</key>
+		<string>实验模式：关</string>
+		<key>Experimental, on</key>
+		<string>实验模式：开</string>
 		<key>Experimental. On interleaves the socket spray with search-mapping allocation and scans each mapping tail-first, aiming to find the PCB in fewer reads. Off uses the proven bulk-spray + forward-scan path. A18/M4 only; effective on the next fresh chain run.</key>
 		<string>实验性功能。开启后会将 socket 喷射与搜索映射分配交错进行，并从每个映射的尾部开始扫描，旨在用更少的读取找到 PCB。关闭则使用经过验证的批量喷射 + 正向扫描路径。仅限 A18/M4；下次全新运行内核链时生效。</string>
 		<key>Expires</key>
@@ -2148,6 +2400,16 @@ Run the chain at least once first so kernel access is active. Takes effect on th
 请先至少运行一次内核链，使内核访问处于活动状态。下次注销后生效。</string>
 		<key>Extra home/dock padding and per-icon scaling</key>
 		<string>额外主屏幕/Dock 内边距与逐图标缩放</string>
+		<key>FLFollowUpController returned no list.</key>
+		<string>FLFollowUpController 未返回列表。</string>
+		<key>FLTopLevelViewModel couldn't be allocated.</key>
+		<string>无法分配 FLTopLevelViewModel。</string>
+		<key>FLTopLevelViewModel couldn't be created.</key>
+		<string>无法创建 FLTopLevelViewModel。</string>
+		<key>FLTopLevelViewModel doesn't list its items.</key>
+		<string>FLTopLevelViewModel 未列出其项目。</string>
+		<key>FLTopLevelViewModel is unavailable.</key>
+		<string>FLTopLevelViewModel 不可用。</string>
 		<key>Face ID retry + unlock controls</key>
 		<string>Face ID 重试 + 解锁控制</string>
 		<key>Failed</key>
@@ -2190,6 +2452,8 @@ Run the chain at least once first so kernel access is active. Takes effect on th
 		<string>更快的调整应用</string>
 		<key>Fastest</key>
 		<string>最快</string>
+		<key>Faults</key>
+		<string>故障</string>
 		<key>Favorites</key>
 		<string>收藏</string>
 		<key>File Browser</key>
@@ -2210,6 +2474,8 @@ Run the chain at least once first so kernel access is active. Takes effect on th
 		<string>过滤应用</string>
 		<key>Filter by name or PID</key>
 		<string>按名称或 PID 筛选</string>
+		<key>Filter by name, PID, or path</key>
+		<string>按名称、PID 或路径筛选</string>
 		<key>Filter keys and values</key>
 		<string>筛选键和值</string>
 		<key>Filter this folder</key>
@@ -2244,6 +2510,8 @@ Run the chain at least once first so kernel access is active. Takes effect on th
 		<string>字体</string>
 		<key>Force Quit</key>
 		<string>强制退出</string>
+		<key>Force Quit requires kernel R/W. The normal Process Viewer is userspace-only and does not start the exploit.</key>
+		<string>强制退出需要内核读写权限。普通进程查看器仅在用户态运行，不会启动漏洞利用。</string>
 		<key>Force-quit %@ (PID %d)?</key>
 		<string>强制退出 %@（PID %d）？</string>
 		<key>Free Disk</key>
@@ -2262,8 +2530,12 @@ Run the chain at least once first so kernel access is active. Takes effect on th
 		<string>GPS 以及所有需要定位的功能将停止工作。</string>
 		<key>Game Center sign-in, achievements and leaderboards stop working.</key>
 		<string>Game Center 登录、成就和排行榜将停止工作。</string>
+		<key>Get Cyanide 1.x</key>
+		<string>获取 Cyanide 1.x</string>
 		<key>Get Started</key>
 		<string>开始使用</string>
+		<key>Get WQ Files on GitHub</key>
+		<string>在 GitHub 获取 WQ Files</string>
 		<key>Getting File Access</key>
 		<string>正在获取文件访问权限…</string>
 		<key>Getting access to the app list…</key>
@@ -2272,6 +2544,8 @@ Run the chain at least once first so kernel access is active. Takes effect on th
 		<string>正在获取文件访问…</string>
 		<key>Getting kernel ready</key>
 		<string>正在准备内核</string>
+		<key>Getting root access…</key>
+		<string>正在获取 Root 权限…</string>
 		<key>GitHub</key>
 		<string>GitHub</string>
 		<key>GitHub returned HTTP %ld.</key>
@@ -2346,6 +2620,8 @@ No extra configuration.</key>
 		<string>隐藏“正在运行您的自动化”</string>
 		<key>Hide Automation Banners</key>
 		<string>隐藏自动化横幅</string>
+		<key>Hide Dock Background</key>
+		<string>隐藏程序坞背景</string>
 		<key>Hide Home Bar</key>
 		<string>隐藏主屏幕指示条</string>
 		<key>Hide Home Bar changes the system home-indicator asset and needs a respring right after. Clear the current queue, run Hide Home Bar by itself, respring, then queue your other tweaks.</key>
@@ -2362,12 +2638,28 @@ No extra configuration.</key>
 		<string>“隐藏主屏幕指示条”已应用，但 SpringBoard 需要重新启动后底部指示条才会消失。</string>
 		<key>Hide New App Dots</key>
 		<string>隐藏新应用圆点</string>
+		<key>Hide Page Dots</key>
+		<string>隐藏页面圆点</string>
 		<key>Hide Pending</key>
 		<string>等待隐藏</string>
 		<key>Hide icon labels</key>
 		<string>隐藏图标标签</string>
 		<key>Hide the bottom home indicator</key>
 		<string>隐藏底部主屏幕指示条</string>
+		<key>Hides the bar at the bottom of the screen. It needs a respring to show, and lasts until the next reboot. Restore Home Bar brings it back after another respring.
+
+The respring also removes tweaks that are applied in memory, so hide the bar first and apply those afterwards.
+
+Credits: C4ndyF1sh/ZeroCalories for the home bar target, jailbreakdotparty/dirtyZero for the page-zeroing idea, Cyanide port by zeroxjf.</key>
+		<string>隐藏屏幕底部的横条。需要注销后才会显示，并持续到下次重启。“恢复主屏幕横条”会在再次注销后恢复。
+
+注销还会移除在内存中应用的微调，因此请先隐藏横条，再应用这些微调。
+
+致谢：主屏幕横条目标来自 C4ndyF1sh/ZeroCalories，页面清零思路来自 jailbreakdotparty/dirtyZero，Cyanide 移植由 zeroxjf 完成。</string>
+		<key>Hides the bar behind the Dock icons, so they sit directly on the wallpaper. The icons and their layout stay as they are. Turn it off to bring the bar back; a respring also does.</key>
+		<string>隐藏程序坞图标后面的底板，让图标直接显示在壁纸上。图标及其布局保持不变。关闭此项可恢复底板；注销后也会恢复。</string>
+		<key>Hides the row of dots above the Dock that shows which Home Screen page you are on. The Search button, if you use it, stays. Tapping or swiping where the dots were still works, for example to move quickly through your pages. Dots inside folders stay. Turn it off to bring the dots back; a respring also does.</key>
+		<string>隐藏程序坞上方指示当前主屏幕页面的圆点行。如果你使用“搜索”按钮，它仍会保留。轻点或轻扫圆点原来的位置仍然有效，例如可快速翻页。文件夹内的圆点会保留。关闭此项可恢复圆点；注销后也会恢复。</string>
 		<key>Highest watchOS pairing generation this iPhone will accept. 99 raises the phone-side ceiling for newer watchOS releases.</key>
 		<string>此 iPhone 能接受的最高 watchOS 配对代次。99 可提高手机端上限以支持更新的 watchOS 版本。</string>
 		<key>Home</key>
@@ -2382,6 +2674,8 @@ No extra configuration.</key>
 		<string>恢复主屏幕布局扩展</string>
 		<key>Home Screen</key>
 		<string>主屏幕</string>
+		<key>Home bar hidden. Respring to see it.</key>
+		<string>主屏幕横条已隐藏。注销后可见。</string>
 		<key>Home columns</key>
 		<string>主屏幕列数</string>
 		<key>Home extra L/R</key>
@@ -2414,12 +2708,20 @@ No extra configuration.</key>
 		<string>使用 GitHub Pages 进行托管</string>
 		<key>How often should the process list refresh itself?</key>
 		<string>进程列表应多久自动刷新一次？</string>
+		<key>How often should the process list refresh itself?
+
+Userspace snapshots take a few seconds; a new capture only starts after the previous one finishes.</key>
+		<string>进程列表应多久刷新一次？
+
+用户态快照需要几秒钟；只有上一次捕获完成后才会开始新的捕获。</string>
 		<key>How to write Cyanide tweaks</key>
 		<string>如何编写 Cyanide 调整</string>
 		<key>I Understand</key>
 		<string>我已了解</string>
 		<key>I Understand, Silence</key>
 		<string>我已了解，静音</string>
+		<key>I/O Priority</key>
+		<string>I/O 优先级</string>
 		<key>IN DEV</key>
 		<string>开发中</string>
 		<key>IN DEVELOPMENT</key>
@@ -2442,6 +2744,8 @@ No extra configuration.</key>
 		<string>找到了 IconBundles，但无法导入任何 bundle-ID PNG 图标。</string>
 		<key>Icons</key>
 		<string>图标</string>
+		<key>Idle</key>
+		<string>空闲</string>
 		<key>If you respring after Hide Home Bar, run App Switcher Grid again because respring resets this live SpringBoard patch.</key>
 		<string>如果在“隐藏主屏幕指示条”后注销，请重新运行“应用切换器网格”，因为注销会重置这个实时 SpringBoard 补丁。</string>
 		<key>Image</key>
@@ -2518,6 +2822,8 @@ SnowBoard Lite 是 Cyanide 中主要的图标主题入口。
 		<string>包含程序坞</string>
 		<key>Included</key>
 		<string>已包含</string>
+		<key>Incomplete search. Showing %lu matches. Some folders were unreadable or a limit was reached (%lu results, %lu entries or %.0f s).</key>
+		<string>搜索不完整。显示 %lu 个匹配项。部分文件夹无法读取或已达到上限（%lu 条结果、%lu 个条目或 %.0f 秒）。</string>
 		<key>Info</key>
 		<string>信息</string>
 		<key>Injection wedged — restart the iPhone soon</key>
@@ -2604,6 +2910,8 @@ Configure units, visible metrics, and refresh speed in the Settings tab.</key>
 		<string>来自软件源的 JavaScript 插件</string>
 		<key>JavaScript tweak from a source.</key>
 		<string>来自软件源的 JavaScript 插件。</string>
+		<key>KASLR recovery failed. Restart your device, then run Terminus again.</key>
+		<string>KASLR 恢复失败。请重启设备，然后再次运行 Terminus。</string>
 		<key>Keep Current</key>
 		<string>保持当前</string>
 		<key>Keep app alive in background</key>
@@ -2618,6 +2926,10 @@ Configure units, visible metrics, and refresh speed in the Settings tab.</key>
 		<string>需要内核访问</string>
 		<key>Kernel Access Ready</key>
 		<string>内核访问已就绪</string>
+		<key>Kernel Viewer</key>
+		<string>内核查看器</string>
+		<key>Kernel Viewer (Force Quit)…</key>
+		<string>内核查看器（强制退出）…</string>
 		<key>Kernel access could not be acquired. Check the log.</key>
 		<string>无法获取内核访问。请查看日志。</string>
 		<key>Kernel access could not be acquired. Run the chain, then try again.</key>
@@ -2636,6 +2948,8 @@ Configure units, visible metrics, and refresh speed in the Settings tab.</key>
 		<string>内核访问未启用。请先运行链后重试。</string>
 		<key>Kernel access needed</key>
 		<string>需要内核访问</string>
+		<key>Kernel access ready</key>
+		<string>内核访问已就绪</string>
 		<key>Kernel primitives are not active.</key>
 		<string>内核基元未处于活动状态。</string>
 		<key>Kernel primitives not acquired. Run the chain, then try again.</key>
@@ -2664,6 +2978,8 @@ Configure units, visible metrics, and refresh speed in the Settings tab.</key>
 		<string>最大的项目</string>
 		<key>Last restart</key>
 		<string>上次重启</string>
+		<key>Latency QoS</key>
+		<string>延迟 QoS</string>
 		<key>Later</key>
 		<string>稍后</string>
 		<key>Latitude or lat, lon</key>
@@ -2678,6 +2994,8 @@ Configure units, visible metrics, and refresh speed in the Settings tab.</key>
 		<string>除非你要配对旧款 S 芯片手表（例如 Series 3），否则请勿改动此设置。</string>
 		<key>Left out (couldn't be decrypted): %@</key>
 		<string>已省略（无法解密）：%@</string>
+		<key>Legacy</key>
+		<string>传统</string>
 		<key>Legacy Chip Floor</key>
 		<string>旧芯片下限</string>
 		<key>Legacy Disabled Services</key>
@@ -2732,12 +3050,18 @@ Custom themes can be a folder of PNG files named by bundle ID, such as com.apple
 		<string>列表不完整：仅显示 %lu 个条目；请重新加载或缩小文件夹范围。</string>
 		<key>Listing incomplete: the first %lu entries are shown.</key>
 		<string>列表不完整：仅显示前 %lu 个条目。</string>
+		<key>Live Metrics</key>
+		<string>实时指标</string>
 		<key>Live download and upload speed.</key>
 		<string>实时下载与上传速度。</string>
 		<key>Live overlay. When enabled, StatBar keeps a SpringBoard RemoteCall session open. Refresh rate applies when Cyanide is minimized but the screen is still awake; StatBar pauses while the screen is locked or asleep.</key>
 		<string>实时悬浮层。启用后，StatBar 会保持一个 SpringBoard RemoteCall 会话。刷新率在 Cyanide 最小化但屏幕仍亮时生效；屏幕锁定或休眠时 StatBar 暂停。</string>
+		<key>Live threads</key>
+		<string>活动线程</string>
 		<key>Live tweaks aren't available on iOS 27 yet.</key>
 		<string>iOS 27 尚不支持实时插件。</string>
+		<key>Live tweaks aren't available on this device yet.</key>
+		<string>此设备暂不支持实时微调。</string>
 		<key>LiveWP</key>
 		<string>LiveWP</string>
 		<key>Load Saved Override</key>
@@ -2824,6 +3148,8 @@ Custom themes can be a folder of PNG files named by bundle ID, such as com.apple
 		<string>经度</string>
 		<key>Looking for apps…</key>
 		<string>正在查找应用…</string>
+		<key>Looking for kernel access…</key>
+		<string>正在寻找内核访问…</string>
 		<key>Los Angeles</key>
 		<string>洛杉矶</string>
 		<key>Lowest pairing setup generation this iPhone will accept. Keep this at 23 so generation-23 setup messages are not rejected.</key>
@@ -2834,8 +3160,12 @@ Custom themes can be a folder of PNG files named by bundle ID, such as com.apple
 		<string>农历日期</string>
 		<key>Lunar date</key>
 		<string>农历日期</string>
+		<key>MANUAL</key>
+		<string>手动</string>
 		<key>Mail Not Available</key>
 		<string>邮件不可用</string>
+		<key>Maintenance</key>
+		<string>维护</string>
 		<key>Major Cities</key>
 		<string>主要城市</string>
 		<key>Major Cities…</key>
@@ -2864,6 +3194,8 @@ Optional: set a custom bundle ID to install it alongside the original. You must 
 		<string>地图</string>
 		<key>Maps, Find My, Weather, location-based reminders and Cyanide's Location Services toggle stop working.</key>
 		<string>地图、“查找”、天气、基于位置的提醒以及 Cyanide 的定位服务开关将停止工作。</string>
+		<key>Marks the device as supervised, with "Cyanide" as the organization, so configuration profiles with supervised-only restrictions can be installed. Only the flag is set: no device management is involved and nothing is restricted by itself. Activate and Deactivate are written right away, take effect without a restart (reopen Settings) and persist across reboots. Deactivate puts the previous values back; a device supervised by a real organization is left alone. Uses saved kernel access; a full exploit run is only offered when there is none.</key>
+		<string>将设备标记为由“Cyanide”管理的监管设备，以便安装仅限监管设备可用的配置描述文件。只会设置该标志：不涉及设备管理，也不会自动施加任何限制。“激活”和“停用”会立即写入，无需重启即可生效（请重新打开“设置”），并在重启后保留。“停用”会恢复之前的值；由真实组织监管的设备不会被改动。使用已保存的内核访问；只有没有内核访问时才会提示运行完整漏洞利用。</string>
 		<key>Maximum automatic re-runs after the first miss. Enable Auto-retry failed chain runs to change this.</key>
 		<string>首次未命中后自动重跑的最大次数。启用“自动重试失败的内核链运行”后可修改此项。</string>
 		<key>Maximum capacity</key>
@@ -2874,12 +3206,18 @@ Optional: set a custom bundle ID to install it alongside the original. You must 
 		<string>正在计算缓存大小…</string>
 		<key>Mem</key>
 		<string>内存</string>
+		<key>Memory</key>
+		<string>内存</string>
+		<key>Memory &amp; Scheduling</key>
+		<string>内存与调度</string>
 		<key>Memory probe requires Duo support.</key>
 		<string>内存探测需要 Duo 支持。</string>
 		<key>Memory: %@ used / %@ total (%@ free)</key>
 		<string>内存：已用 %@ / 共 %@（可用 %@）</string>
 		<key>Memory: —</key>
 		<string>内存：—</string>
+		<key>Metadata</key>
+		<string>元数据</string>
 		<key>Miami</key>
 		<string>迈阿密</string>
 		<key>MinePlayer16's Repository</key>
@@ -2938,6 +3276,10 @@ Optional: set a custom bundle ID to install it alongside the original. You must 
 		<string>NSBar 位置</string>
 		<key>Name</key>
 		<string>名称</string>
+		<key>Name Not Saved</key>
+		<string>名称未保存</string>
+		<key>Name to show</key>
+		<string>要显示的名称</string>
 		<key>Navigate into your theme folder so you can see IconBundles inside, then tap Open.
 
 If tapping Open does nothing, your signing tool may need "Match provisioning identifier" enabled, or you can use Import Theme Archive instead.</key>
@@ -2970,10 +3312,16 @@ If tapping Open does nothing, your signing tool may need "Match provisioning ide
 		<string>新建键</string>
 		<key>New York City</key>
 		<string>纽约</string>
+		<key>New update messages could not be allowed again.</key>
+		<string>无法重新允许新的更新消息。</string>
+		<key>New update messages could not be turned off. The block itself is not affected.</key>
+		<string>无法关闭新的更新消息。阻止更新本身不受影响。</string>
 		<key>NiceBar Lite</key>
 		<string>NiceBar Lite</string>
 		<key>NiceBar-style status labels</key>
 		<string>NiceBar 风格状态栏标签</string>
+		<key>No</key>
+		<string>否</string>
 		<key>No App Counts Toward the Limit</key>
 		<string>没有应用计入限制</string>
 		<key>No App Store apps found.</key>
@@ -2984,6 +3332,10 @@ If tapping Open does nothing, your signing tool may need "Match provisioning ide
 		<string>无内核访问</string>
 		<key>No Log Yet</key>
 		<string>暂无日志</string>
+		<key>No Matching Processes
+Try another name, PID, or path.</key>
+		<string>没有匹配的进程
+请尝试其他名称、PID 或路径。</string>
 		<key>No Style Selected</key>
 		<string>未选择样式</string>
 		<key>No TelephonyUI keypad cache was found on this device.</key>
@@ -3016,12 +3368,16 @@ If tapping Open does nothing, your signing tool may need "Match provisioning ide
 		<string>未指定解压目标位置。</string>
 		<key>No floor is set — the lock screen uses stock timing.</key>
 		<string>未设置下限——锁屏使用原版计时。</string>
+		<key>No glass or blur behind the Dock icons</key>
+		<string>程序坞图标后无玻璃或模糊效果</string>
 		<key>No kernel access. Run the exploit from Home, or open this screen again.</key>
 		<string>无内核访问。请从主屏幕运行漏洞利用，或重新打开此界面。</string>
 		<key>No keypad digit files were found in the cache.</key>
 		<string>在缓存中未找到键盘数字文件。</string>
 		<key>No keypad digit images were found in the selected folder. Name each image after its digit (0-9) or keep the style's original keypad filenames.</key>
 		<string>在所选文件夹中未找到键盘数字图像。将每个图像按其数字（0-9）命名，或保留该样式的原始键盘文件名。</string>
+		<key>No live metrics were returned.</key>
+		<string>未返回实时指标。</string>
 		<key>No log yet. Run a chain at least once.</key>
 		<string>暂无日志。请至少运行一次内核链。</string>
 		<key>No longer pending</key>
@@ -3034,16 +3390,22 @@ If tapping Open does nothing, your signing tool may need "Match provisioning ide
 		<string>未找到与此应用匹配的容器。</string>
 		<key>No more Tips notifications.</key>
 		<string>不再收到“提示”通知。</string>
+		<key>No names set</key>
+		<string>未设置名称</string>
 		<key>No original digit backups were found to restore.</key>
 		<string>未找到可用于恢复的原始数字备份。</string>
 		<key>No original files were found to delete.</key>
 		<string>未找到可删除的原始文件。</string>
 		<key>No originals are saved on this device. Styles applied by another app are not covered by Cyanide's originals.</key>
 		<string>此设备上没有保存的原始文件。由其他应用应用的样式不在 Cyanide 原始文件的覆盖范围内。</string>
+		<key>No page dots on the Home Screen</key>
+		<string>主屏幕上不显示页面圆点</string>
 		<key>No pending changes
 Queue packages from the Packages tab</key>
 		<string>没有待处理的更改
 请在“软件包”标签页中将软件包加入队列</string>
+		<key>No process snapshot yet</key>
+		<string>尚无进程快照</string>
 		<key>No repository sources are configured.</key>
 		<string>未配置任何仓库源。</string>
 		<key>No response from GitHub.</key>
@@ -3058,6 +3420,8 @@ Queue packages from the Packages tab</key>
 		<string>所选文件中未找到已保存的原始文件。请在仍保留原始文件的设备上点击“导出原始文件”，然后在此处导入其保存的 .zip。</string>
 		<key>No sideloaded apps found.</key>
 		<string>未找到侧载应用。</string>
+		<key>No snapshot yet</key>
+		<string>尚无快照</string>
 		<key>No sources added yet. Tap + to add an HTTPS RepoTweaks JSON URL.</key>
 		<string>尚未添加任何软件源。轻触“+”以添加 HTTPS RepoTweaks JSON URL。</string>
 		<key>No traffic history yet</key>
@@ -3066,6 +3430,8 @@ Queue packages from the Packages tab</key>
 		<string>未加载插件</string>
 		<key>No video selected.</key>
 		<string>未选择视频。</string>
+		<key>Non-paging</key>
+		<string>非分页</string>
 		<key>None</key>
 		<string>无</string>
 		<key>None of the PNG icons could be used (too large or unreadable).</key>
@@ -3098,6 +3464,8 @@ Queue packages from the Packages tab</key>
 		<string>未保存</string>
 		<key>Not Supported</key>
 		<string>不支持</string>
+		<key>Not Tested Yet</key>
+		<string>尚未测试</string>
 		<key>Not a TrueType font.</key>
 		<string>不是 TrueType 字体。</string>
 		<key>Not a folder.</key>
@@ -3120,6 +3488,8 @@ Queue packages from the Packages tab</key>
 		<string>未计入</string>
 		<key>Not enough free space: the IPA needs about %@.</key>
 		<string>可用空间不足：IPA需要约%@。</string>
+		<key>Not everything could be put back. Check the log.</key>
+		<string>并非所有内容都能恢复。请查看日志。</string>
 		<key>Not installed</key>
 		<string>未安装</string>
 		<key>Not on this iOS version</key>
@@ -3130,6 +3500,14 @@ Queue packages from the Packages tab</key>
 		<string>未开始：另一个操作正在运行</string>
 		<key>Not supervised (stock).</key>
 		<string>未受监管（原版状态）。</string>
+		<key>Not supported</key>
+		<string>不支持</string>
+		<key>Not supported on iOS %@.
+
+Apple fixed the Apple Neural Engine flaw Cyanide relies on in iOS 27.3, so it only works up to 27.2.1.</key>
+		<string>iOS %@ 不支持。
+
+Apple 在 iOS 27.3 中修复了 Cyanide 所依赖的 Apple Neural Engine 漏洞，因此它最高仅支持到 27.2.1。</string>
 		<key>Not supported on iOS %@.
 
 This version of Cyanide needs iOS or iPadOS 27.0 to 27.2.1.</key>
@@ -3146,6 +3524,14 @@ The supported list is at github.com/kolbicz/Cyanide-terminus.</key>
 在 iOS 27 上，Cyanide 仅能在已有其内核偏移的精确设备与系统版本组合上运行。此设备尚未包含在内。
 
 受支持列表见 github.com/kolbicz/Cyanide-terminus。</string>
+		<key>Not tested on this device with iOS 27 yet.</key>
+		<string>尚未在此设备的 iOS 27 上测试。</string>
+		<key>Not tested yet on this device and build (%s).
+
+Cyanide has %s, so Experimental mode can try. It may fail or restart the phone; please send the log either way.</key>
+		<string>尚未在此设备和版本（%s）上测试。
+
+Cyanide 拥有 %s，因此实验模式可以尝试。它可能失败或导致手机重启；无论结果如何，请发送日志。</string>
 		<key>Not yet available</key>
 		<string>尚不可用</string>
 		<key>Nothing Deleted</key>
@@ -3174,12 +3560,26 @@ The supported list is at github.com/kolbicz/Cyanide-terminus.</key>
 		<string>好</string>
 		<key>OTA Updates</key>
 		<string>OTA 更新</string>
+		<key>OTA Updates Unavailable</key>
+		<string>OTA 更新不可用</string>
+		<key>OTA Updates edits launchd's disabled.plist and needs kernel access, and there is no active session.
+
+%@ now? Only kernel access is acquired — no tweaks are applied. It can take a minute, and a failed run can restart the device.</key>
+		<string>OTA 更新会编辑 launchd 的 disabled.plist 并需要内核访问权限，但当前没有活动会话。
+
+现在%@吗？仅获取内核访问权限——不会应用任何微调。可能需要一分钟，运行失败可能导致设备重启。</string>
+		<key>OTA failed: %@</key>
+		<string>OTA 失败：%@</string>
 		<key>OTA updates are DISABLED. All update daemons are blocked in launchd.</key>
 		<string>OTA 更新已禁用。所有更新守护进程已在 launchd 中屏蔽。</string>
 		<key>OTA updates are ENABLED (stock). The update daemons are not blocked.</key>
 		<string>OTA 更新已启用（原版状态）。更新守护进程未被屏蔽。</string>
 		<key>OTA updates are PARTIALLY disabled — some update daemons are blocked but not all. Tap “Disable OTA Updates” to finish.</key>
 		<string>OTA 更新已部分禁用——部分更新守护进程被屏蔽但并非全部。点击“禁用 OTA 更新”以完成。</string>
+		<key>OTA updates disabled. Reboot (or a userspace restart) is required for changes to take effect.</key>
+		<string>OTA 更新已禁用。需要重启（或用户态重启）才能生效。</string>
+		<key>OTA updates enabled. Reboot (or a userspace restart) is required for changes to take effect.</key>
+		<string>OTA 更新已启用。需要重启（或用户态重启）才能生效。</string>
 		<key>Off</key>
 		<string>关</string>
 		<key>Off hides the Sources tab and repo packages, stops refreshing sources, and skips repo tweaks when applying (running ones are stopped). Local QuickLoader .js files still work.</key>
@@ -3220,12 +3620,16 @@ The supported list is at github.com/kolbicz/Cyanide-terminus.</key>
 		<string>仅适用于 iPad。</string>
 		<key>Only on iPhone.</key>
 		<string>仅适用于 iPhone。</string>
+		<key>Only one of the two settings files has the block, so iOS may have changed the other. Block updates again, or allow them.</key>
+		<string>两个设置文件中只有一处带有阻止设置，iOS 可能更改了另一个。请重新阻止更新，或允许更新。</string>
 		<key>Only regular files can be read as root.</key>
 		<string>只有普通文件可以以 root 身份读取。</string>
 		<key>Only regular files can be shared.</key>
 		<string>只能分享普通文件。</string>
 		<key>Only tested on iOS %@ and below.</key>
 		<string>仅在iOS %@及以下版本上进行过测试。</string>
+		<key>Only the update addresses are blocked, which isn't enough on iOS 27. Tap Block Updates.</key>
+		<string>仅阻止了更新地址，这在 iOS 27 上不够。请轻点“阻止更新”。</string>
 		<key>Open</key>
 		<string>打开</string>
 		<key>Open %@</key>
@@ -3246,6 +3650,10 @@ The supported list is at github.com/kolbicz/Cyanide-terminus.</key>
 		<string>以文本／十六进制／信息模式打开</string>
 		<key>Opening %@ with JIT</key>
 		<string>正在以 JIT 打开 %@</string>
+		<key>Opening it in the background</key>
+		<string>正在后台打开应用</string>
+		<key>Opening the crash log folders.</key>
+		<string>正在打开崩溃日志文件夹。</string>
 		<key>Option "%@" is given more than once.</key>
 		<string>选项“%@”被多次给出。</string>
 		<key>Optional Fields</key>
@@ -3260,6 +3668,8 @@ The supported list is at github.com/kolbicz/Cyanide-terminus.</key>
 		<string>原始备份</string>
 		<key>Original Restored</key>
 		<string>已恢复原版</string>
+		<key>Original call recording sounds restored.</key>
+		<string>原始通话录音提示音已恢复。</string>
 		<key>Original digits restored.</key>
 		<string>原始数字已恢复。</string>
 		<key>Original digits restored. %@</key>
@@ -3278,6 +3688,8 @@ The supported list is at github.com/kolbicz/Cyanide-terminus.</key>
 		<string>原件未完全恢复。%@</string>
 		<key>Other page icons</key>
 		<string>其他页面图标数</string>
+		<key>Out of memory.</key>
+		<string>内存不足。</string>
 		<key>Overrides _UIAnimationDragCoefficient in SpringBoard to make all UIKit spring animations faster or slower.
 
 Set the coefficient in the Drag Coefficient settings panel. 50% = 0.50× (2× faster), 25% = 0.25× (4× faster), 100% = stock.
@@ -3294,6 +3706,8 @@ Originally from kolbicz/DarkSword-Tweaks.</key>
 		<string>覆盖</string>
 		<key>PID %d</key>
 		<string>PID %d</string>
+		<key>PID %d · %lu threads</key>
+		<string>PID %d · %lu 个线程</string>
 		<key>PID %d · app switcher</key>
 		<string>PID %d · 应用切换器</string>
 		<key>PID %d · exiting</key>
@@ -3312,6 +3726,10 @@ Originally from kolbicz/DarkSword-Tweaks.</key>
 		<string>正在打包 </string>
 		<key>Page icon counts</key>
 		<string>页面图标数量</string>
+		<key>Page-ins</key>
+		<string>页入</string>
+		<key>Paging</key>
+		<string>分页</string>
 		<key>Pair a newer watch or revive an older one</key>
 		<string>配对新款手表或复活旧款手表</string>
 		<key>Panic and crash logs are no longer saved, so a reboot from a failed run can't be diagnosed. Turn this back on before reporting a bug.</key>
@@ -3328,6 +3746,8 @@ Originally from kolbicz/DarkSword-Tweaks.</key>
 		<string>视差效果已关闭。现在注销以应用吗?</string>
 		<key>Parameter Declaration</key>
 		<string>参数声明</string>
+		<key>Parent PID</key>
+		<string>父进程 PID</string>
 		<key>Paris</key>
 		<string>巴黎</string>
 		<key>Parked</key>
@@ -3356,6 +3776,8 @@ Originally from kolbicz/DarkSword-Tweaks.</key>
 </string>
 		<key>Path is not absolute or too long.</key>
 		<string>路径不是绝对路径或过长。</string>
+		<key>Peak resident size</key>
+		<string>常驻内存峰值</string>
 		<key>Pending override apply</key>
 		<string>待应用覆盖</string>
 		<key>Pending override remove</key>
@@ -3386,6 +3808,8 @@ Originally from kolbicz/DarkSword-Tweaks.</key>
 		<string>个人热点</string>
 		<key>Photos</key>
 		<string>照片</string>
+		<key>Physical footprint</key>
+		<string>物理内存占用</string>
 		<key>Pick a .passthm style or a ZIP of keypad digit art — a .passthm is the same archive under another extension. An export of the saved originals works too. The art is copied into Cyanide's library; the file you pick stays untouched.</key>
 		<string>选择一个 .passthm 样式或包含键盘数字图案的 ZIP——.passthm 只是同一归档换了扩展名。已保存原始文件的导出包同样可用。图案会被复制到 Cyanide 的库中；你选择的文件不会被修改。</string>
 		<key>Pick a .ttf, .otf or .ttc font.</key>
@@ -3398,6 +3822,8 @@ Ported from d1y/cyanide-ios.</key>
 		<string>在 Cyanide 保持 RemoteCall 会话期间，于 SpringBoard 的主屏幕和锁屏窗口后方播放所选 MP4/MOV/M4V 视频。
 
 移植自 d1y/cyanide-ios。</string>
+		<key>Please wait…</key>
+		<string>请稍候…</string>
 		<key>Plist Theme</key>
 		<string>Plist 主题</string>
 		<key>Ported from lara by rooootdev.</key>
@@ -3414,6 +3840,8 @@ Ported from d1y/cyanide-ios.</key>
 		<string>电源</string>
 		<key>Powercuff</key>
 		<string>Powercuff</string>
+		<key>Powercuff (close and reopen Cyanide, then apply it on its own)</key>
+		<string>Powercuff（请关闭并重新打开 Cyanide，然后单独应用）</string>
 		<key>Powercuff Level</key>
 		<string>Powercuff 档位</string>
 		<key>Powercuff now defaults to Nominal.
@@ -3426,12 +3854,16 @@ Use Nominal for daily use, then raise it only when you want stronger throttling.
 “轻度”、“中度”和“重度”会有意降低 CPU 频率。这意味着可能出现卡顿或应用启动变慢，尤其是在较旧的设备上。卡顿说明 Powercuff 正在起作用，但这些档位可能慢到不适合日常使用。
 
 日常使用请选择“标准”，仅在需要更强限频时再调高。</string>
+		<key>Preparing OTA Updates</key>
+		<string>正在准备 OTA 更新</string>
 		<key>Preparing respring…</key>
 		<string>正在准备 Respring…</string>
 		<key>Preparing…</key>
 		<string>正在准备…</string>
 		<key>Preview: import or select a SnowBoard Lite theme before applying.</key>
 		<string>预览版：应用前请先导入或选择一个 SnowBoard Lite 主题。</string>
+		<key>Priority %lu</key>
+		<string>优先级 %lu</string>
 		<key>Probe finished in %@. Tap share to send it.</key>
 		<string>探测已在 %@ 内完成。点击分享即可发送。</string>
 		<key>Probe running… %@ (can take 5 minutes)</key>
@@ -3440,6 +3872,8 @@ Use Nominal for daily use, then raise it only when you want stronger throttling.
 		<string>探测运行中… 0:00（可能需要 5 分钟）</string>
 		<key>Probe stopped without a report</key>
 		<string>探测已停止，未生成报告</string>
+		<key>Process</key>
+		<string>进程</string>
 		<key>Process Viewer</key>
 		<string>进程查看器</string>
 		<key>Program</key>
@@ -3476,6 +3910,8 @@ RepoTweaks 脚本则改为以预注入全局变量的形式接收参数。</stri
 		<string>QuickLoader：%@</string>
 		<key>Quit</key>
 		<string>退出</string>
+		<key>REFRESH</key>
+		<string>刷新</string>
 		<key>Re-apply tweaks</key>
 		<string>重新应用插件</string>
 		<key>Re-run Tweak</key>
@@ -3490,12 +3926,26 @@ RepoTweaks 脚本则改为以预注入全局变量的形式接收参数。</stri
 		<string>从 %@ 中的 AppleSmartBattery 读取。</string>
 		<key>Read the note first; nothing is scanned until then.</key>
 		<string>请先阅读说明；在此之前不会扫描任何内容。</string>
+		<key>Read-only view that doesn't need kernel access. CPU is the use between the last two snapshots; 100% is one full core. The total at the top covers all cores.
+
+Credits: abooodix0 for the SysMetricMeasurement research.</key>
+		<string>只读视图，无需内核访问。CPU 为最近两次快照之间的使用率；100% 表示占满一个核心。顶部的总计涵盖所有核心。
+
+致谢：abooodix0 的 SysMetricMeasurement 研究。</string>
+		<key>Read-only view that doesn't need kernel access. CPU is the use between the last two snapshots; 100% is one full core. The total at the top covers all cores. Force Quit requires the Kernel Viewer.
+
+Credits: abooodix0 for the SysMetricMeasurement research.</key>
+		<string>只读视图，无需内核访问。CPU 为最近两次快照之间的使用率；100% 表示占满一个核心。顶部的总计涵盖所有核心。强制退出需要内核查看器。
+
+致谢：abooodix0 的 SysMetricMeasurement 研究。</string>
 		<key>Reading</key>
 		<string>正在读取</string>
 		<key>Reading CrashReporter folders.</key>
 		<string>正在读取 CrashReporter 文件夹。</string>
 		<key>Reading Parameters (QuickLoader)</key>
 		<string>正在读取参数 (QuickLoader)</string>
+		<key>Reading battery details</key>
+		<string>正在读取电池详情</string>
 		<key>Reading battery…</key>
 		<string>正在读取电池…</string>
 		<key>Reading disabled daemons…</key>
@@ -3524,6 +3974,8 @@ RepoTweaks 脚本则改为以预注入全局变量的形式接收参数。</stri
 		<string>就绪</string>
 		<key>Real</key>
 		<string>实数</string>
+		<key>Real name</key>
+		<string>真实名称</string>
 		<key>Reboot</key>
 		<string>重启</string>
 		<key>Reboot Didn't Happen</key>
@@ -3606,6 +4058,8 @@ Use Disable, Clean Up, or a respring to stop the timers.</key>
 		<string>移除配对覆盖？</string>
 		<key>Remove Pending</key>
 		<string>等待移除</string>
+		<key>Remove Update Notice</key>
+		<string>移除更新通知</string>
 		<key>Remove Widget Highlights</key>
 		<string>移除小组件高光</string>
 		<key>Remove an app's switcher card when it quits</key>
@@ -3626,6 +4080,8 @@ Use Disable, Clean Up, or a respring to stop the timers.</key>
 		<string>移除“%@”？</string>
 		<key>Removed %@ (logical size).</key>
 		<string>已移除 %@（逻辑大小）。</string>
+		<key>Removed %d update message%s from Settings. </key>
+		<string>已从“设置”移除 %d 条更新消息。 </string>
 		<key>Removed %lu of %lu: %@</key>
 		<string>已移除 %lu/%lu：%@</string>
 		<key>Removed from Cache Cleaner</key>
@@ -3702,6 +4158,22 @@ Credits: ported from the Passcode implementation created for Lara by ruter and n
 致谢：移植自 ruter 与 neonmodder123 为 Lara 创建的 Passcode 实现，由 leonardob8777-bit 在 Eagle（https://github.com/leonardob8777-bit/Eagle，AGPL-3.0）中继承并扩展。Cyanide 移植由 FleetingDreamso 完成。</string>
 		<key>Replaces the Lock Screen keypad artwork with a style you import here. Every write is verified, and each keypad original is saved before the first change so Restore Original Digits can put the stock art back. Run the chain at least once first so kernel access is active. Lock and unlock (or respring) to see the change; touch and hold Import Originals to erase the saved originals.</key>
 		<string>用你在此导入的样式替换锁定屏幕键盘图案。每次写入都会验证，且每个键盘原始文件会在首次更改前保存，以便“恢复原始数字”能还原原厂图案。请先至少运行一次内核链，使内核访问处于活动状态。锁定再解锁（或注销）即可看到变化；长按“导入原始文件”可清除保存的原始文件。</string>
+		<key>Replaces the Lock Screen keypad artwork with a style you import here. Every write is verified, and each keypad original is saved before the first change so Restore Original Digits can put the stock art back. Run the chain at least once first so kernel access is active. Lock and unlock (or respring) to see the change; touch and hold Import Originals to erase the saved originals. Reinstalling Cyanide also deletes them, so export them first.
+
+Credits: ruter and neonmodder123 (Lara), leonardob8777-bit (Eagle), Cyanide port by FleetingDreamso.</key>
+		<string>用你在此导入的样式替换锁屏键盘图案。每次写入都会验证，并且会在首次更改前保存每个键盘原始文件，以便“恢复原始数字”还原原厂图案。请先至少运行一次内核链以激活内核访问权限。锁定再解锁（或注销）以查看更改；触摸并按住“导入原始文件”可清除已保存的原始文件。重新安装 Cyanide 也会删除它们，请先导出。
+
+致谢：ruter 与 neonmodder123（Lara）、leonardob8777-bit（Eagle），Cyanide 移植由 FleetingDreamso 完成。</string>
+		<key>Replaces the sounds iOS plays when a call recording starts and stops with silent ones. The change is written right away and stays after respring and reboot, though it may need one of them to take effect. Cyanide saves the originals in its own storage first; tap Restore Original Sounds before removing Cyanide, because the saved originals go with it.
+
+These sounds may be legally required where you or the other people on the call are. You are responsible for how you use this, at your own risk.
+
+Credits: YangJiiii (@duongduong0908) for EnsWilde and Disable Call Recording, @Little_34306 for the original concept, Cyanide port by zeroxjf.</key>
+		<string>将 iOS 在通话录音开始和结束时播放的声音替换为静音。更改会立即写入，并在注销和重启后保留，不过可能需要注销或重启一次才能生效。Cyanide 会先在其自身存储中保存原始声音；移除 Cyanide 前请轻点“恢复原始声音”，因为保存的原始文件也会随之删除。
+
+在你或通话参与者所在地区，这些提示音可能是法律要求的。你需自行承担使用此功能的责任与风险。
+
+致谢：YangJiiii（@duongduong0908）的 EnsWilde 与 Disable Call Recording、原始概念的 @Little_34306，Cyanide 移植由 zeroxjf 完成。</string>
 		<key>Replacing the font</key>
 		<string>正在替换字体</string>
 		<key>Repo Source</key>
@@ -3782,6 +4254,8 @@ Credits: ported from the Passcode implementation created for Lara by ruter and n
 		<string>注销以隐藏主屏幕指示条？</string>
 		<key>Respring to Restore Home Bar?</key>
 		<string>注销以恢复主屏幕指示条？</string>
+		<key>Respring to bring the home bar back.</key>
+		<string>注销以恢复主屏幕横条。</string>
 		<key>Respring to see it. Some changes only go away after a restart.</key>
 		<string>注销以查看效果。部分更改只有重启后才会消失。</string>
 		<key>Respring to see the changes. Some only show after a restart.</key>
@@ -3856,6 +4330,8 @@ Credits: ported from the Passcode implementation created for Lara by ruter and n
 		<string>查看文件夹</string>
 		<key>Rewriting bundle identifiers</key>
 		<string>正在重写 Bundle ID</string>
+		<key>Root Access</key>
+		<string>Root 访问</string>
 		<key>Root Access (read-only)</key>
 		<string>Root 访问（只读）</string>
 		<key>Root Access needs kernel access. Pull down to start a run.</key>
@@ -3864,8 +4340,18 @@ Credits: ported from the Passcode implementation created for Lara by ruter and n
 		<string>iOS 27 上尚不支持 root 访问。</string>
 		<key>Root access through launchd could not be opened.</key>
 		<string>无法通过 launchd 打开 root 访问。</string>
+		<key>Root file access isn't available.</key>
+		<string>Root 文件访问不可用。</string>
+		<key>Root file access must not run on the main thread.</key>
+		<string>Root 文件访问不能在主线程运行。</string>
+		<key>Root sandbox access failed.</key>
+		<string>Root 沙盒访问失败。</string>
+		<key>Root sandbox access isn't open yet. Run Terminus from Home first.</key>
+		<string>Root 沙盒访问尚未开启。请先在首页运行 Terminus。</string>
 		<key>Run Again</key>
 		<string>再次运行</string>
+		<key>Run Cyanide again. If it fails, please send the log. You can turn Experimental off in Settings, System Info.</key>
+		<string>请再次运行 Cyanide。如果失败，请发送日志。你可以在“设置 → 系统信息”中关闭实验模式。</string>
 		<key>Run Exploit</key>
 		<string>运行漏洞利用</string>
 		<key>Run Exploit?</key>
@@ -3876,6 +4362,10 @@ Credits: ported from the Passcode implementation created for Lara by ruter and n
 		<string>运行探测</string>
 		<key>Run Shortcut</key>
 		<string>运行快捷指令</string>
+		<key>Run Terminus</key>
+		<string>运行 Terminus</string>
+		<key>Run Terminus?</key>
+		<string>运行 Terminus？</string>
 		<key>Run Tweak</key>
 		<string>运行插件</string>
 		<key>Run a chain once, then come back to share the latest diagnostic log.</key>
@@ -3918,6 +4408,8 @@ Rough edges:
 • 尚未接通进入托管应用的触摸事件分发——这些窗口用于查看/切换，而非滚动或输入。
 • 全屏启动时的自动关闭尚未接入；请手动点击 X 关闭。
 • 当“应用资源库”仍在加载时，手势可能会卡顿。</string>
+		<key>Running</key>
+		<string>运行中</string>
 		<key>Running the full exploit</key>
 		<string>正在运行完整漏洞利用</string>
 		<key>Running — stay here until complete.</key>
@@ -3932,6 +4424,8 @@ Rough edges:
 		<string>SBCustomizer</string>
 		<key>SIGTERM failed (errno %d — the process may have already exited).</key>
 		<string>SIGTERM 失败（errno %d——该进程可能已经退出）。</string>
+		<key>Sampling process metrics…</key>
+		<string>正在采样进程指标…</string>
 		<key>Save</key>
 		<string>保存</string>
 		<key>Save Changes?</key>
@@ -3970,6 +4464,8 @@ Rough edges:
 		<string>搜索所有微调</string>
 		<key>Search apps</key>
 		<string>搜索应用</string>
+		<key>Search incomplete. No matches found in the part searched.</key>
+		<string>搜索不完整。在已搜索的部分中未找到匹配项。</string>
 		<key>Search this folder and below</key>
 		<string>搜索此文件夹及子文件夹</string>
 		<key>Searching from the Home Screen and in apps stops working.</key>
@@ -4124,16 +4620,36 @@ Only run scripts you trust. JavaScript tweaks can send private SpringBoard messa
 		<string>显示网速</string>
 		<key>Show network speed</key>
 		<string>显示网速</string>
+		<key>Show this carrier as:</key>
+		<string>将此运营商显示为：</string>
 		<key>Show tmp in File Browser</key>
 		<string>在文件浏览器中显示 tmp</string>
+		<key>Showing %lu of %lu live threads.</key>
+		<string>显示 %lu 个活动线程，共 %lu 个。</string>
 		<key>Showing the first %lu matches (search stops at %lu results, %lu entries or %.0f s). Narrow the search or start deeper.</key>
 		<string>显示前 %lu 个匹配项（搜索上限为 %lu 条结果、%lu 个条目或 %.0f 秒）。请缩小搜索范围或从更深的目录开始。</string>
+		<key>Shows any name you like in place of your carrier's, wherever SpringBoard shows it. Works with one or two lines.
+
+A name follows the carrier itself, not the SIM slot, so it stays right when eSIMs trade places. Only the label changes: carrier selection, signal and service are untouched.
+
+Set the names in the tweak's settings. The first run finds your carriers, or type a carrier's name as the status bar shows it. Keep Cyanide open and the screen on until the run finishes. Applied in memory: a respring undoes it until the next Cyanide run.</key>
+		<string>在 SpringBoard 显示运营商名称的位置，用任意你想要的名称替代。支持一行或两行显示。
+
+名称跟随运营商本身而非 SIM 卡槽，因此在 eSIM 互换位置后依然正确。仅更改标签：运营商选择、信号与服务均不受影响。
+
+请在该插件的设置中设置名称。首次运行会查找你的运营商，也可以输入状态栏上显示的运营商原名。运行完成前请保持 Cyanide 打开且屏幕常亮。在内存中应用：注销后会撤销，直到下次运行 Cyanide。</string>
 		<key>Shows the floor currently written in SpringBoard. Needs kernel access — run the chain first.</key>
 		<string>显示当前写入 SpringBoard 的下限。需要内核访问——请先运行内核链。</string>
 		<key>Shows thermal state in Chinese.</key>
 		<string>以中文显示热状态。</string>
 		<key>Shows thermal state in English.</key>
 		<string>以英文显示热状态。</string>
+		<key>Shows your own names for your carriers. A name follows the carrier, not the SIM slot, so it stays right when eSIMs trade places. Only the label changes; service and signal are untouched.
+
+Run Cyanide after changing a name, and keep it open with the screen on until the run finishes. A respring brings the real names back until the next run, and so can turning an eSIM off and on.</key>
+		<string>显示你为运营商自定义的名称。名称跟随运营商而非 SIM 卡槽，因此在 eSIM 互换位置后依然正确。仅更改标签；服务和信号不受影响。
+
+更改名称后请运行 Cyanide，并在运行完成前保持其打开且屏幕常亮。注销会让真实名称恢复，直到下次运行；关闭再打开 eSIM 也可能如此。</string>
 		<key>Sideloaded Apps</key>
 		<string>侧载应用</string>
 		<key>Silence</key>
@@ -4150,6 +4666,12 @@ Cyanide modifies CallServices system files and keeps a backup when possible. You
 		<string>静音通话录音提示音可能违反你所在地区或通话参与者所在地区的知情同意、告知或隐私法律。请仅在你有权限并了解适用规则的情况下使用。
 
 Cyanide 会修改 CallServices 系统文件并在可能时保留备份。你可以在此软件包中恢复原始声音。</string>
+		<key>Silencing call-recording disclosure sounds may violate consent, notice, or privacy laws where you live or where the call participants are located. Only use this where you have permission and understand the rules that apply to you.
+
+Cyanide modifies CallServices system files and keeps a backup when possible. You can restore the original sounds from this page.</key>
+		<string>在部分国家和地区，静音通话录音提示音可能违反同意、告知或隐私相关法律。仅在你已获得许可并了解适用于你的规则时使用。
+
+Cyanide 会修改 CallServices 系统文件，并尽可能保留备份。你可以在此页面恢复原始声音。</string>
 		<key>Simulate Current Target</key>
 		<string>模拟当前目标</string>
 		<key>Simulate Rockaway Test Point</key>
@@ -4220,6 +4742,8 @@ Compatibility: SnowBoard Lite keeps live icon repair active and reuses the Sprin
 		<string>软件更新</string>
 		<key>Some Originals Were Skipped</key>
 		<string>部分原始文件被跳过</string>
+		<key>Some folders can only be read with kernel access, so there may be more than shown. Keep the logs if you want to report a crash or a restart.</key>
+		<string>部分文件夹需要内核访问权限才能读取，因此实际数量可能多于显示。如果想报告崩溃或重启问题，请保留日志。</string>
 		<key>Some folders could not be listed completely; the real size is larger.</key>
 		<string>部分文件夹未能完整列出；实际大小更大。</string>
 		<key>Some packages failed to apply — check the log above.</key>
@@ -4340,8 +4864,14 @@ setTimeout(fn, ms) → id
 clearTimeout(id)
 
 当插件被停用或 Cyanide 执行清理时，所有活动定时器都会自动取消。</string>
+		<key>Start the app</key>
+		<string>启动应用</string>
+		<key>Started</key>
+		<string>启动时间</string>
 		<key>Starting the app in the background</key>
 		<string>正在后台启动应用</string>
+		<key>Starting the requested action…</key>
+		<string>正在启动请求的操作…</string>
 		<key>Starting…</key>
 		<string>正在启动…</string>
 		<key>Starts Gravity Lite right away, without the Apply queue.</key>
@@ -4349,6 +4879,8 @@ clearTimeout(id)
 		<key>StatBar</key>
 		<string>StatBar</string>
 		<key>State</key>
+		<string>状态</string>
+		<key>Status</key>
 		<string>状态</string>
 		<key>Status Bar</key>
 		<string>状态栏</string>
@@ -4370,6 +4902,12 @@ clearTimeout(id)
 		<string>停止 SpringBoard 计时器。</string>
 		<key>Stops the physics and puts the icons back.</key>
 		<string>停止物理效果并将图标放回原位。</string>
+		<key>Stops the wallpaper and icons from moving when you tilt the phone. It needs a respring to show, and stays after respring and reboot until you restore it.
+
+Credits: Facet by huamidev, Nugget by leminlimez.</key>
+		<string>阻止壁纸和图标在倾斜手机时移动。需要注销后才会显示，并在注销和重启后保留，直到你恢复。
+
+致谢：Facet（huamidev）、Nugget（leminlimez）。</string>
 		<key>Storage</key>
 		<string>存储</string>
 		<key>Strength</key>
@@ -4390,8 +4928,12 @@ clearTimeout(id)
 		<string>字符串</string>
 		<key>Style</key>
 		<string>样式</string>
+		<key>Subfolder search is unavailable in this folder.</key>
+		<string>此文件夹中无法搜索子文件夹。</string>
 		<key>Subfolders</key>
 		<string>子文件夹</string>
+		<key>Supervised by Cyanide (set by Cyanide).</key>
+		<string>由 Cyanide 监管（由 Cyanide 设置）。</string>
 		<key>Supervised by an organization, not by Cyanide. Cyanide leaves it alone.</key>
 		<string>受某个组织监管，而非 Cyanide。Cyanide 不会改动它。</string>
 		<key>Supervision</key>
@@ -4402,6 +4944,14 @@ clearTimeout(id)
 		<string>无法更改监管状态。请查看日志。</string>
 		<key>Supervision deactivated. Reopen Settings to see it; restart only if it still shows.</key>
 		<string>监管已停用。重新打开“设置”即可看到；如果仍然显示再重启。</string>
+		<key>Support</key>
+		<string>支持状态</string>
+		<key>Supported</key>
+		<string>已支持</string>
+		<key>Suspend count</key>
+		<string>挂起次数</string>
+		<key>Suspended</key>
+		<string>已挂起</string>
 		<key>Swipe a wallpaper to remove it.
 
 </key>
@@ -4424,6 +4974,18 @@ clearTimeout(id)
 		<string>系统</string>
 		<key>System Cleanup</key>
 		<string>系统清理</string>
+		<key>System Cleanup deletes crash logs saved by iOS. Apps, documents and settings are not touched.
+
+Deleted logs can't be recovered. If you want to report a crash or a restart, save its log first.
+
+Cyanide needs kernel access to delete them and asks before it starts.</key>
+		<string>“系统清理”会删除 iOS 保存的崩溃日志。应用、文稿和设置不会受影响。
+
+已删除的日志无法恢复。如果想报告崩溃或重启问题，请先保存日志。
+
+Cyanide 需要内核访问权限才能删除它们，并会在开始前询问。</string>
+		<key>System Files</key>
+		<string>系统文件</string>
 		<key>System Font</key>
 		<string>系统字体</string>
 		<key>System Fonts</key>
@@ -4442,6 +5004,8 @@ clearTimeout(id)
 		<string>系统日志记录和崩溃报告将停止。</string>
 		<key>System status item.</key>
 		<string>系统状态项目。</string>
+		<key>System time</key>
+		<string>内核态时间</string>
 		<key>TAR contains a file larger than 64 MB or more than 256 MB in total.</key>
 		<string>TAR 中包含超过 64 MB 的文件，或总大小超过 256 MB。</string>
 		<key>TAR contains an over-long path record.</key>
@@ -4464,6 +5028,8 @@ clearTimeout(id)
 		<string>点击“恢复原始数字”以写回导入的原始文件。</string>
 		<key>Tap a box to choose what it shows. NiceBar Lite places plain text in the configured status-bar slots around the notch or Dynamic Island, including the bottom center position. Weather is fetched from your current location through Open-Meteo and follows the Celsius toggle.</key>
 		<string>点击方框可选择其显示内容。NiceBar Lite 会在刘海或灵动岛周围的已配置状态栏槽位（包括底部居中位置）放置纯文本。天气通过 Open-Meteo 根据你的当前位置获取，并遵循摄氏度开关。</string>
+		<key>Tap a carrier to rename it. Run Cyanide to apply the changes.</key>
+		<string>轻点运营商即可重命名。运行 Cyanide 以应用更改。</string>
 		<key>Tap a folder to see inside it.</key>
 		<string>点按文件夹查看其内容。</string>
 		<key>Tap an app or Crash Logs to select or deselect it. Touch and hold an app to open its cache folders in the File Browser.</key>
@@ -4484,6 +5050,8 @@ clearTimeout(id)
 		<string>温度</string>
 		<key>Tendies Wallpapers</key>
 		<string>Tendies 壁纸</string>
+		<key>Terminating</key>
+		<string>正在终止</string>
 		<key>Terminus Duo RemoteCall self-test complete.</key>
 		<string>Terminus Duo RemoteCall 自检完成。</string>
 		<key>Terminus Duo RemoteCall self-test failed.</key>
@@ -4510,6 +5078,12 @@ clearTimeout(id)
 		<string>Terminus 偏移探测？</string>
 		<key>Terminus VM dump complete.</key>
 		<string>Terminus VM 转储完成。</string>
+		<key>Terminus dynamic layout test complete.</key>
+		<string>Terminus 动态布局测试完成。</string>
+		<key>Terminus dynamic layout test failed.</key>
+		<string>Terminus 动态布局测试失败。</string>
+		<key>Terminus kernel access starts when you choose Run. Keep Alive applies only while Cyanide is minimized; an App Switcher kill still terminates the process.</key>
+		<string>Terminus 内核访问会在你选择“运行”时启动。“保持后台”仅在 Cyanide 最小化时生效；从 App 切换器关闭仍会终止进程。</string>
 		<key>Terminus offset report generated (see log).</key>
 		<string>Terminus 偏移报告已生成（见日志）。</string>
 		<key>Terminus offset report saved to %@</key>
@@ -4552,6 +5126,8 @@ clearTimeout(id)
 		<string>“健康”应用及使用健康数据的应用将停止获取更新。</string>
 		<key>The IPA can't be created.</key>
 		<string>无法创建 IPA。</string>
+		<key>The IPA is saved. This takes a few seconds.</key>
+		<string>IPA 已保存，这需要几秒钟。</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>定位服务请求在完成前已被取代。</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -4564,8 +5140,26 @@ clearTimeout(id)
 		<string>MobileGestalt 缓存格式不符合预期。</string>
 		<key>The Process Viewer</key>
 		<string>进程查看器</string>
+		<key>The Settings badge file couldn't be cleared.</key>
+		<string>无法清除“设置”角标文件。</string>
+		<key>The Settings badge setting couldn't be cleared.</key>
+		<string>无法清除“设置”角标设置。</string>
+		<key>The Settings badge setting was cleared. </key>
+		<string>“设置”角标设置已清除。 </string>
+		<key>The Settings icon badge was cleared. </key>
+		<string>“设置”图标角标已清除。 </string>
+		<key>The Settings view model returned no list.</key>
+		<string>“设置”视图模型未返回列表。</string>
+		<key>The Settings view model's list couldn't be read.</key>
+		<string>无法读取“设置”视图模型的列表。</string>
+		<key>The SpringBoard channel couldn't be opened. Nothing was changed.</key>
+		<string>无法打开 SpringBoard 通道。未作任何更改。</string>
+		<key>The app bundle's owner/mode/flags could not be verified after the attempt; restart and check the log.</key>
+		<string>尝试后无法验证应用包的所有者/权限模式/标志；请重启并查看日志。</string>
 		<key>The app is no longer installed.</key>
 		<string>该应用已不再安装。</string>
+		<key>The app list could not be read.</key>
+		<string>无法读取应用列表。</string>
 		<key>The app list isn't available.</key>
 		<string>无法获取应用列表。</string>
 		<key>The app's Info.plist could not be rewritten.</key>
@@ -4678,6 +5272,10 @@ clearTimeout(id)
 		<string>无法完整读取该文件夹。</string>
 		<key>The folder could not be read.</key>
 		<string>无法读取该文件夹。</string>
+		<key>The follow-up controller couldn't be created.</key>
+		<string>无法创建后续操作控制器。</string>
+		<key>The follow-up controller's list couldn't be read.</key>
+		<string>无法读取后续操作控制器的列表。</string>
 		<key>The font couldn't be copied.</key>
 		<string>无法复制字体。</string>
 		<key>The font couldn't be read.</key>
@@ -4700,6 +5298,8 @@ clearTimeout(id)
 		<string>无法写入图片。</string>
 		<key>The kernel session into launchd couldn't be established (the warm-up hijack didn't take), so nothing was signalled. Try again.</key>
 		<string>无法建立到 launchd 的内核会话（预热劫持未成功），因此未发送任何信号。请重试。</string>
+		<key>The list could not be read.</key>
+		<string>无法读取列表。</string>
 		<key>The list of disabled daemons could not be read. Check the log.</key>
 		<string>无法读取已停用的守护进程列表。请检查日志。</string>
 		<key>The live log is empty. Use Cyanide once, then come back to share it.</key>
@@ -4742,6 +5342,8 @@ clearTimeout(id)
 		<string>与“设置 → 隐私与安全性 → 定位服务”相同的系统级开关。</string>
 		<key>The sandbox could not be lifted. Check the log.</key>
 		<string>无法解除沙盒。请查看日志。</string>
+		<key>The sandbox was lifted, but the file folders still could not be opened. Check the log.</key>
+		<string>沙盒已解除，但仍无法打开文件夹。请查看日志。</string>
 		<key>The selected folder could not be read.</key>
 		<string>无法读取所选文件夹。</string>
 		<key>The selected folder holds too many images to import. The previous style is unchanged.</key>
@@ -4766,6 +5368,10 @@ clearTimeout(id)
 		<string>无法导入所选视频。</string>
 		<key>The selected video could not be opened.</key>
 		<string>无法打开所选视频。</string>
+		<key>The settings could not be written, so the change was undone. Check the log.</key>
+		<string>无法写入设置，因此已撤销更改。请查看日志。</string>
+		<key>The settings service kept the Settings badge value.</key>
+		<string>设置服务保留了“设置”角标数值。</string>
 		<key>The share staging folder could not be created.</key>
 		<string>无法创建分享暂存文件夹。</string>
 		<key>The share staging folder could not be inspected.</key>
@@ -4796,6 +5402,18 @@ clearTimeout(id)
 		<string>主题过大，无法导入。</string>
 		<key>The theme list could not be saved, so the theme was not imported.</key>
 		<string>无法保存主题列表，因此未导入该主题。</string>
+		<key>The update follow-up controller couldn't be created.</key>
+		<string>无法创建更新后续操作控制器。</string>
+		<key>The update message couldn't be removed.</key>
+		<string>无法移除更新消息。</string>
+		<key>The update notice couldn't be removed. Check the log.</key>
+		<string>无法移除更新通知。请查看日志。</string>
+		<key>The update notice is clear.</key>
+		<string>更新通知已清除。</string>
+		<key>The update settings can't be read. Check the log.</key>
+		<string>无法读取更新设置。请查看日志。</string>
+		<key>The value is not a signed 64-bit integer.</key>
+		<string>该值不是有符号 64 位整数。</string>
 		<key>The working copy can't be written.</key>
 		<string>无法写入工作副本。</string>
 		<key>Theme</key>
@@ -4894,6 +5512,8 @@ r_responds(target, selector) → bool
 		<string>本周</string>
 		<key>This Year</key>
 		<string>今年</string>
+		<key>This action</key>
+		<string>此操作</string>
 		<key>This app is moved into a newly available Dock slot when SBCustomizer is applied.</key>
 		<string>应用 SBCustomizer 时，此应用会被移入新空出的 Dock 位置。</string>
 		<key>This cache doesn't have the restriction flags in the expected form; nothing was changed.</key>
@@ -4912,20 +5532,60 @@ r_responds(target, selector) → bool
 		<string>此文件夹即使以 root 身份也无法读取。</string>
 		<key>This font has PostScript (CFF) outlines; only TrueType outlines can be adapted.</key>
 		<string>该字体使用 PostScript (CFF) 轮廓；只能适配 TrueType 轮廓。</string>
+		<key>This iOS beta gives kernel access and tools that change files only. Tweaks don't work there yet.</key>
+		<string>此 iOS 测试版仅提供内核访问和更改文件的工具。微调目前尚不可用。</string>
 		<key>This iOS build doesn't expose alternate icon switching.</key>
 		<string>此 iOS 版本未提供备用图标切换功能。</string>
+		<key>This iOS version doesn't expose a way to clear a follow-up.</key>
+		<string>此 iOS 版本未提供清除后续操作的方式。</string>
+		<key>This iOS version force-enables the Software Update daemons (DisableAllowed=false in the board's jetsam properties), so launchd starts them even when disabled.plist lists them. Disabling the other update labels cannot stop updates. Cyanide does not offer this switch on this device.</key>
+		<string>此 iOS 版本强制启用软件更新守护进程（board 的 jetsam 属性中 DisableAllowed=false），因此即使 disabled.plist 列出了它们，launchd 仍会启动。禁用其他更新标签无法停止更新。Cyanide 在此设备上不提供此开关。</string>
+		<key>This iOS version force-enables the Software Update daemons, so launchd starts them even when disabled.plist lists them. A disabled.plist entry would not tell you whether updates are blocked.</key>
+		<string>此 iOS 版本强制启用软件更新守护进程，因此即使 disabled.plist 列出了它们，launchd 仍会启动。disabled.plist 条目无法反映更新是否被阻止。</string>
+		<key>This iOS version force-enables the Software Update daemons, so launchd starts them even when disabled.plist lists them. Disabling the other update labels cannot stop updates, so Cyanide does not offer this switch on this device.</key>
+		<string>此 iOS 版本强制启用软件更新守护进程，因此即使 disabled.plist 列出了它们，launchd 仍会启动。禁用其他更新标签无法停止更新，因此 Cyanide 在此设备上不提供此开关。</string>
 		<key>This iOS version has no CarPlay Siri check Cyanide knows.</key>
 		<string>此 iOS 版本没有 Cyanide 所知的 CarPlay Siri 检查。</string>
 		<key>This iOS version has no CoreMaterial override.</key>
 		<string>此 iOS 版本没有 CoreMaterial 覆盖。</string>
 		<key>This iOS version has no mremap_encrypted.</key>
 		<string>此 iOS 版本没有 mremap_encrypted。</string>
+		<key>This iOS version keeps its update services running, so Cyanide can't turn them off. Block Updates makes them look for updates in the wrong place instead, and turns off new update messages and badges. One that is already shown in the Settings app can stay.
+
+Restart afterwards. Software Update then can't check for updates. The block can also stop other Apple downloads, such as fonts or Siri voices, until you allow updates again.
+
+Allow Updates Again puts the previous settings back, also after a restart. Use it before you remove Cyanide.
+
+Credits: forcequitOS for Stasis, ichitaso for OTADisabler.</key>
+		<string>此 iOS 版本会让更新服务持续运行，因此 Cyanide 无法关闭它们。“阻止更新”会让它们到错误的位置查找更新，并关闭新的更新消息和角标。已显示在“设置”应用中的提示可能会保留。
+
+之后请重启设备。这样“软件更新”便无法检查更新。在你重新允许更新前，此阻止还可能阻止其他 Apple 下载内容，例如字体或 Siri 语音。
+
+“重新允许更新”会恢复之前的设置，重启后也有效。移除 Cyanide 前请先使用它。
+
+致谢：Stasis 来自 forcequitOS，OTADisabler 来自 ichitaso。</string>
 		<key>This iOS version keeps the device class somewhere Cyanide can't find.</key>
 		<string>此 iOS 版本将设备类别存放在 Cyanide 找不到的位置。</string>
 		<key>This iOS version keeps the internal flags somewhere Cyanide can't find.</key>
 		<string>此 iOS 版本将内部标志存放在 Cyanide 找不到的位置。</string>
 		<key>This iOS version lacks the notification settings Cyanide uses. Nothing was changed.</key>
 		<string>此 iOS 版本缺少 Cyanide 使用的通知设置。未做任何更改。</string>
+		<key>This iPhone runs a beta of iOS 27. Cyanide hasn't been tested on it, and a run can restart the phone.
+
+Kernel access and tools that change files are available, such as File Browser and System Cleanup. Tweaks don't work on betas yet.
+
+Whether it works or not, please send the log.</key>
+		<string>此 iPhone 运行的是 iOS 27 测试版。Cyanide 尚未在其上测试，运行可能导致手机重启。
+
+内核访问以及会更改文件的工具（例如文件浏览器和系统清理）可用。微调目前在测试版上不可用。
+
+无论是否成功，请发送日志。</string>
+		<key>This is Cyanide Terminus. It only runs on iOS 27.0 to 27.2.1.
+
+Your device has iOS %@. Please use Cyanide 1.x instead: github.com/kolbicz/Cyanide</key>
+		<string>这是 Cyanide Terminus。它仅支持 iOS 27.0 到 27.2.1。
+
+你的设备运行 iOS %@。请改用 Cyanide 1.x：github.com/kolbicz/Cyanide</string>
 		<key>This is a runtime SpringBoard method patch. It does not write system files; respring restores the stock app switcher.</key>
 		<string>这是一个运行时 SpringBoard 方法补丁。它不写入系统文件；注销即可恢复原版应用切换器。</string>
 		<key>This is a special file (FIFO, device or socket). Its contents are not read, because opening it could block or have side effects.
@@ -4940,12 +5600,16 @@ r_responds(target, selector) → bool
 		<string>此软件包暂时无法加入队列。</string>
 		<key>This package is not available on this iOS version.</key>
 		<string>此软件包不适用于此 iOS 版本。</string>
+		<key>This plist contains a single value. Open it in the text viewer.</key>
+		<string>此 plist 只包含一个值。请在文本查看器中打开。</string>
 		<key>This queue row was already applied or cleared.</key>
 		<string>此队列项目已应用或已清除。</string>
 		<key>This repo tweak is not supported on this iOS version.</key>
 		<string>此仓库插件不支持当前 iOS 版本。</string>
 		<key>This repo tweak needs a dedicated Cyanide native backend before it can install.</key>
 		<string>此仓库插件需要专用的 Cyanide 原生后端才能安装。</string>
+		<key>This takes about 10 seconds.</key>
+		<string>大约需要 10 秒。</string>
 		<key>This theme has too many icons to import.</key>
 		<string>此主题的图标过多，无法导入。</string>
 		<key>This theme's icons are larger than 256 MB in total.</key>
@@ -4956,6 +5620,10 @@ Switch to pe_v3? You can change this any time in Settings → Launch Options →
 		<string>此版本新增了 pe_v3，这是面向 A18 / M4 设备的新漏洞利用方式。它可能导致的重启更少：在读取可能导致设备内核崩溃的内存之前会提前停止，并更干净地重试。
 
 要切换到 pe_v3 吗？你可以随时在“设置 → 启动选项 → A18 漏洞利用路径”中更改。</string>
+		<key>Thread %llu</key>
+		<string>线程 %llu</string>
+		<key>Threads</key>
+		<string>线程数</string>
 		<key>Time</key>
 		<string>时间</string>
 		<key>Time + seconds</key>
@@ -4972,6 +5640,8 @@ Switch to pe_v3? You can change this any time in Settings → Launch Options →
 		<string>提示</string>
 		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
 		<string>要应用更多插件，请关闭 Cyanide 后重新打开。无需重启设备。本次运行中开启的插件会保留在队列中；其他项目请重新添加。</string>
+		<key>To clean app caches on iOS 27, use WQ Files. It's a separate app from the same developer and doesn't need kernel access.</key>
+		<string>在 iOS 27 上清理应用缓存，请使用 WQ Files。它是同一开发者的独立应用，无需内核访问权限。</string>
 		<key>To push an update:
 
 1. Update the .js file at the same URL
@@ -5004,6 +5674,8 @@ Cyanide 每隔几小时检查一次更新。当仓库版本高于已安装版本
 		<string>顶部和底部行分别移动。NiceBar Lite 运行期间，更改会实时更新。</string>
 		<key>Top side inset</key>
 		<string>顶部内边距</string>
+		<key>Total</key>
+		<string>总计</string>
 		<key>Total %@</key>
 		<string>总计 %@</string>
 		<key>Total Size</key>
@@ -5018,6 +5690,8 @@ Cyanide 每隔几小时检查一次更新。当仓库版本高于已安装版本
 		<string>尝试 pe_v3 漏洞路径？</string>
 		<key>Trying another way</key>
 		<string>正在尝试其他方式</string>
+		<key>Turn Carrier Alias on and run Cyanide once to find your carriers, or add one by name.</key>
+		<string>打开“运营商别名”并运行一次 Cyanide 以查找你的运营商，也可按名称手动添加。</string>
 		<key>Turn Location Services Off</key>
 		<string>关闭定位服务</string>
 		<key>Turn Location Services On</key>
@@ -5064,10 +5738,14 @@ Ported from hxhlb/cyanide.</key>
 		<string>调整应用速度</string>
 		<key>Tweaks</key>
 		<string>微调</string>
+		<key>Tweaks don't work on iOS betas yet. File Browser, System Cleanup and other tools that change files do. Nothing was changed.</key>
+		<string>微调目前在 iOS 测试版上尚不可用。文件浏览器、系统清理及其他会更改文件的工具可用。未作任何更改。</string>
 		<key>Twitter</key>
 		<string>Twitter</string>
 		<key>Two floating app windows, iPad-style</key>
 		<string>两个浮动应用窗口，iPad 风格</string>
+		<key>Type the carrier's name as the status bar shows it, then the name to show instead.</key>
+		<string>输入状态栏上显示的运营商原名，再输入要代替显示的名称。</string>
 		<key>UNSUPPORTED</key>
 		<string>不支持</string>
 		<key>UPDATE</key>
@@ -5082,6 +5760,10 @@ Ported from hxhlb/cyanide.</key>
 		<string>GitHub 返回了意外的响应。</string>
 		<key>Unfinished Saves</key>
 		<string>未完成的保存</string>
+		<key>Uninterruptible</key>
+		<string>不可中断</string>
+		<key>Unique PID</key>
+		<string>唯一 PID</string>
 		<key>Unknown</key>
 		<string>未知</string>
 		<key>Unknown Source</key>
@@ -5090,6 +5772,8 @@ Ported from hxhlb/cyanide.</key>
 		<string>未知操作“%@”。请使用 /toggle、/on 或 /off。</string>
 		<key>Unknown option "%@".</key>
 		<string>未知选项“%@”。</string>
+		<key>Unspecified</key>
+		<string>未指定</string>
 		<key>Unsupported</key>
 		<string>不支持</string>
 		<key>Unsupported archive type. Choose a folder, .zip, or .deb.</key>
@@ -5110,6 +5794,8 @@ Ported from hxhlb/cyanide.</key>
 		<string>已重新允许更新。请重启设备以完成。</string>
 		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
 		<string>重启后将阻止更新。已显示的更新提示可能会保留。</string>
+		<key>Updates are blocked after a restart. An update notice that is already shown can be cleared with Remove Update Notice.</key>
+		<string>重启后将阻止更新。已显示的更新通知可通过“移除更新通知”清除。</string>
 		<key>Updates are blocked. This works from the next restart on.</key>
 		<string>更新已被阻止。从下次重启开始生效。</string>
 		<key>Updates are not blocked.</key>
@@ -5130,6 +5816,8 @@ Ported from hxhlb/cyanide.</key>
 		<string>使用标准档</string>
 		<key>Use Original</key>
 		<string>使用原始</string>
+		<key>Use Real Name</key>
+		<string>使用真实名称</string>
 		<key>Use a binary plist when you want one portable file instead of a folder of PNGs.</key>
 		<string>如需单个便携文件而不是 PNG 文件夹，请使用二进制 plist。</string>
 		<key>Use a reverse-DNS identifier such as com.example.app.</key>
@@ -5138,14 +5826,30 @@ Ported from hxhlb/cyanide.</key>
 		<string>请使用十进制度数。纬度须在 -90 到 90 之间，经度须在 -180 到 180 之间。支持 北纬/南纬/东经/西经 等中文标注及全角标点。</string>
 		<key>Use iOS 6 Theme</key>
 		<string>使用 iOS 6 主题</string>
+		<key>Use the refresh button to retry.</key>
+		<string>使用刷新按钮重试。</string>
 		<key>Use the tweak packages for now</key>
 		<string>目前请使用插件软件包</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>使用 watchOS 范围 99/23/10/6</string>
 		<key>Used</key>
 		<string>已用</string>
+		<key>User Initiated</key>
+		<string>用户发起</string>
+		<key>User Interactive</key>
+		<string>用户交互</string>
+		<key>User time</key>
+		<string>用户态时间</string>
+		<key>Userspace snapshot · %@
+RAM %@ · CPU %@</key>
+		<string>用户态快照 · %@
+内存 %@ · CPU %@</string>
+		<key>Userspace telemetry · no kernel R/W</key>
+		<string>用户态遥测 · 无需内核读写</string>
 		<key>Uses SpringBoard's private Dock controllers in memory. If the Dock looks wrong, turn it off or respring.</key>
 		<string>在内存中使用 SpringBoard 的私有 Dock 控制器。如果 Dock 显示异常，请关闭或注销。</string>
+		<key>Utility</key>
+		<string>实用工具</string>
 		<key>VPhone debug build is bypassing Cyanide's iOS version gate on iOS %@.</key>
 		<string>VPhone 调试版本正在绕过 Cyanide 在 iOS %@ 上的版本限制。</string>
 		<key>Verbose logging</key>
@@ -5178,6 +5882,8 @@ Ported from hxhlb/cyanide.</key>
 		<string>将安装</string>
 		<key>WILL REMOVE</key>
 		<string>将移除</string>
+		<key>Waiting</key>
+		<string>等待中</string>
 		<key>Waiting for CarPlay</key>
 		<string>正在等待 CarPlay</string>
 		<key>Waiting for SpringBoard to lay out the new grid</key>
@@ -5198,12 +5904,16 @@ Ported from hxhlb/cyanide.</key>
 		<string>警告：持久性系统文件编辑。此软件包会修改 launchd 的 disabled.plist 以在重启后改变 OTA 任务状态。禁用或重新启用 OTA 更新的风险由你自行承担。</string>
 		<key>Warning: rewrites the system keypad artwork the Lock Screen uses. Cyanide verifies every write, but edits can still fail or partially apply. Restore Original Digits puts the saved originals back.</key>
 		<string>警告：会重写锁屏使用的系统键盘图案。Cyanide 会验证每次写入，但编辑仍可能失败或部分生效。“恢复原始数字”可写回已保存的原始文件。</string>
+		<key>Was throttled</key>
+		<string>曾被降频</string>
 		<key>Watch Face Sync</key>
 		<string>表盘同步</string>
 		<key>Watch Pairing</key>
 		<string>手表配对</string>
 		<key>Watch Pairing Override</key>
 		<string>手表配对覆盖</string>
+		<key>Watch Pairing Probe</key>
+		<string>手表配对探测</string>
 		<key>Watch pairing override failed. Check the log.</key>
 		<string>手表配对覆盖失败。请查看日志。</string>
 		<key>Watch pairing override was written. Respring before pairing so the system reloads it — until then the old values are still cached and may overwrite it.</key>
@@ -5248,6 +5958,8 @@ Set up in SpringBoard's memory by a run: it then works for every launch of the a
 		<string>没有 thermalmonitord 时，iOS 在过热时不再降频。设备在高负载下可能变得很热；硬件在达到临界温度时仍会关机。</string>
 		<key>Working</key>
 		<string>正在处理</string>
+		<key>Working…</key>
+		<string>处理中…</string>
 		<key>Write .js scripts that run inside SpringBoard through Cyanide's RemoteCall bridge. Publish them as a source repo or load them locally with QuickLoader.</key>
 		<string>编写通过 Cyanide 的 RemoteCall 桥接在 SpringBoard 内运行的 .js 脚本。可将其发布为源仓库，或使用 QuickLoader 在本地加载。</string>
 		<key>Write scripts, declare parameters, use the RemoteCall API</key>
@@ -5274,6 +5986,10 @@ Set up in SpringBoard's memory by a run: it then works for every launch of the a
 		<string>写入解密副本失败。</string>
 		<key>Year</key>
 		<string>年</string>
+		<key>Yes</key>
+		<string>是</string>
+		<key>You Need Cyanide 1.x</key>
+		<string>你需要 Cyanide 1.x</string>
 		<key>You're on the latest release.
 
 Installed: %@
@@ -5290,6 +6006,8 @@ Latest: %@</key>
 %@</key>
 		<string>你的编辑已写入，但无法验证结果（%s）。请重新加载文件进行检查。其原始内容的备份保留在：
 %@</string>
+		<key>Your own names for your carriers</key>
+		<string>为你的运营商自定义名称</string>
 		<key>ZIP central directory has trailing or missing entries.</key>
 		<string>ZIP 中央目录存在多余或缺失的条目。</string>
 		<key>ZIP central directory is malformed.</key>
@@ -5356,12 +6074,18 @@ Credits: C4ndyF1sh/ZeroCalories for the Home Bar target and jailbreakdotparty/di
 致谢：C4ndyF1sh/ZeroCalories 提供主屏幕指示条目标；jailbreakdotparty/dirtyZero 提供最初的文件页清零思路。Cyanide 移植由 zeroxjf 完成。</string>
 		<key>[%@] Another action is already running.</key>
 		<string>[%@] 另一个操作已在运行。</string>
+		<key>access denied</key>
+		<string>访问被拒绝</string>
 		<key>adapted to all %u system fonts</key>
 		<string>已适配全部 %u 个系统字体</string>
 		<key>adapted to the system font</key>
 		<string>已适配系统字体</string>
 		<key>address 0x%llx isn't mapped in the app</key>
 		<string>地址 0x%llx 未在应用中映射</string>
+		<key>close temp disabled.plist failed errno=%d</key>
+		<string>关闭临时 disabled.plist 失败 errno=%d</string>
+		<key>could not write the backup to Documents/disabled.plist.ota-backup; not overwriting</key>
+		<string>无法将备份写入 Documents/disabled.plist.ota-backup；未覆盖原文件</string>
 		<key>data.tar.gz decompresses to more than 256 MB.</key>
 		<string>data.tar.gz 解压后超过 256 MB。</string>
 		<key>data.tar.xz could not be decompressed.</key>
@@ -5376,12 +6100,24 @@ Credits: C4ndyF1sh/ZeroCalories for the Home Bar target and jailbreakdotparty/di
 		<string>打开目录失败</string>
 		<key>disabled.plist could not be written. Check the log.</key>
 		<string>无法写入 disabled.plist。请查看日志。</string>
+		<key>disabled.plist could not be written: %@</key>
+		<string>无法写入 disabled.plist：%@</string>
+		<key>file access was denied.</key>
+		<string>文件访问被拒绝。</string>
+		<key>fsync temp disabled.plist failed errno=%d</key>
+		<string>fsync 临时 disabled.plist 失败 errno=%d</string>
 		<key>iOS 26: layout may reset after rotation or page swipe. Re-run to reapply.</key>
 		<string>iOS 26：旋转或翻页后布局可能重置。请重新运行以再次应用。</string>
+		<key>iOS 27 force-enables the Software Update daemons (DisableAllowed=false); launchd ignores the disabled entries.</key>
+		<string>iOS 27 强制启用软件更新守护进程（DisableAllowed=false）；launchd 会忽略禁用条目。</string>
 		<key>iOS 6 Theme</key>
 		<string>iOS 6 主题</string>
 		<key>iOS 6 Theme ✓</key>
 		<string>iOS 6 主题 ✓</string>
+		<key>iOS Beta</key>
+		<string>iOS 测试版</string>
+		<key>iOS beta: file tools only</key>
+		<string>iOS 测试版：仅文件工具</string>
 		<key>iOS doesn't let Cyanide open this folder.</key>
 		<string>iOS 不允许 Cyanide 打开此文件夹。</string>
 		<key>iOS refused to attach to %@. It needs a development profile (get-task-allow).</key>
@@ -5390,16 +6126,40 @@ Credits: C4ndyF1sh/ZeroCalories for the Home Bar target and jailbreakdotparty/di
 		<string>iOS 停止检查并下载更新。与 OTA 更新是同一个开关。</string>
 		<key>iOS stops lowering performance when the device gets warm.</key>
 		<string>设备发热时 iOS 不再降低性能。</string>
+		<key>iOS turns AirDrop's Everyone option off again after 10 minutes. This removes that limit. It works without a respring and stays after a reboot. Afterwards, choose Everyone in Settings › General › AirDrop.
+
+Anyone nearby can then send you AirDrop requests at any time, so go back to Contacts Only when you don't need it.
+
+Credits: Facet by huamidev, Nugget by leminlimez.</key>
+		<string>iOS 会在 10 分钟后再次关闭隔空投送的“所有人”选项。此项会移除此限制。无需注销即可生效，并在重启后保留。之后请在“设置 › 通用 › 隔空投送”中选择“所有人”。
+
+附近的任何人都可以随时向你发送隔空投送请求，因此不需要时请切回“仅限联系人”。
+
+致谢：Facet（huamidev）、Nugget（leminlimez）。</string>
 		<key>iPad Dock</key>
 		<string>iPad 程序坞</string>
 		<key>iPad-style Dock with App Library</key>
 		<string>带 App 资源库的 iPad 风格 Dock</string>
 		<key>in </key>
 		<string>位于 </string>
+		<key>in progress</key>
+		<string>进行中</string>
 		<key>in this folder</key>
 		<string>此文件夹中</string>
 		<key>in use</key>
 		<string>使用中</string>
+		<key>in-place result: write=%d verified=%d attrsRestored=%d (original backup saved in Documents)</key>
+		<string>就地写入结果：write=%d verified=%d attrsRestored=%d（原始备份已保存到 Documents）</string>
+		<key>in-place: could not write the backup to Documents/disabled.plist.ota-backup; not overwriting</key>
+		<string>就地写入：无法将备份写入 Documents/disabled.plist.ota-backup；未覆盖原文件</string>
+		<key>in-place: file still not writable after mode widen and chown (sandbox_check write=%d, mode restore=%d)</key>
+		<string>就地写入：放宽权限模式并 chown 后文件仍不可写（sandbox_check write=%d，mode restore=%d）</string>
+		<key>in-place: open existing disabled.plist O_WRONLY failed errno=%d</key>
+		<string>就地写入：以 O_WRONLY 打开现有 disabled.plist 失败 errno=%d</string>
+		<key>in-place: original disabled.plist unreadable (errno %d); not overwriting</key>
+		<string>就地写入：原始 disabled.plist 无法读取（errno %d）；未覆盖</string>
+		<key>in-place: stat disabled.plist failed or not a regular file (errno %d)</key>
+		<string>就地写入：stat disabled.plist 失败或不是常规文件（errno %d）</string>
 		<key>incomplete scan</key>
 		<string>扫描不完整</string>
 		<key>kernel access isn't active</key>
@@ -5440,16 +6200,30 @@ Credits: C4ndyF1sh/ZeroCalories for the Home Bar target and jailbreakdotparty/di
 		<string>未加载到正在运行的应用中</string>
 		<key>not running</key>
 		<string>未运行</string>
+		<key>not started</key>
+		<string>未开始</string>
+		<key>open temp disabled.plist failed errno=%d (sandbox check dir write-data above)</key>
+		<string>打开临时 disabled.plist 失败 errno=%d（见上方 sandbox 目录 write-data 检查）</string>
 		<key>parse error</key>
 		<string>解析错误</string>
 		<key>pe_v1 (compat.)</key>
 		<string>pe_v1（兼容）</string>
 		<key>pe_v3 (default)</key>
 		<string>pe_v3（默认）</string>
+		<key>plist serialization failed or too large (%lu bytes)</key>
+		<string>plist 序列化失败或过大（%lu 字节）</string>
 		<key>process %d not found</key>
 		<string>未找到进程 %d</string>
 		<key>reading the encrypted probe failed</key>
 		<string>读取加密探测失败</string>
+		<key>refusing plist edit: KRW is not active/recovered. Run the chain first.</key>
+		<string>拒绝编辑 plist：KRW 未激活或未恢复。请先运行内核链。</string>
+		<key>refusing to write: an earlier launchd folder-mode restore is still pending</key>
+		<string>拒绝写入：先前的 launchd 文件夹权限恢复尚未完成</string>
+		<key>removexattr: %s</key>
+		<string>removexattr：%s</string>
+		<key>rename temp disabled.plist failed errno=%d</key>
+		<string>重命名临时 disabled.plist 失败 errno=%d</string>
 		<key>repoName
   Display name shown in the Sources list.
 
@@ -5500,18 +6274,24 @@ tweaks[].scriptURL
 		<string>已从 %u 单位缩放到 %u 单位</string>
 		<key>see the log</key>
 		<string>查看日志</string>
+		<key>stat disabled.plist dir failed errno=%d</key>
+		<string>stat disabled.plist 目录失败 errno=%d</string>
 		<key>still running although disabled</key>
 		<string>已禁用但仍在运行</string>
 		<key>the Watch app</key>
 		<string>Watch 应用</string>
 		<key>the app didn't start in the background</key>
 		<string>应用未能在后台启动</string>
+		<key>the app didn't start in the background. Open it yourself, go back to Cyanide and try again</key>
+		<string>应用未能在后台启动。请手动打开它，然后返回 Cyanide 重试</string>
 		<key>the app's code wasn't found in its memory</key>
 		<string>在应用内存中未找到其代码</string>
 		<key>the app's memory map wasn't found</key>
 		<string>未找到应用的内存映射</string>
 		<key>the partial item remains</key>
 		<string>残留了未完成的部分项目</string>
+		<key>truncate temp disabled.plist failed errno=%d</key>
+		<string>截断临时 disabled.plist 失败 errno=%d</string>
 		<key>turning off SpringBoard Tweaks</key>
 		<string>正在关闭 SpringBoard 插件</string>
 		<key>tweaks[].symbol
@@ -5540,6 +6320,8 @@ tweaks[].author
 
 自定义图标图片暂不支持，
 但已计划在后续更新中加入。</string>
+		<key>unable to get local /private/var root read/write sandbox access</key>
+		<string>无法获得本地 /private/var 根目录的读写沙盒权限</string>
 		<key>unknown (needs kernel access)</key>
 		<string>未知（需要内核访问）</string>
 		<key>unknown date</key>
@@ -5552,6 +6334,10 @@ tweaks[].author
 		<string>watchOS 配对限制</string>
 		<key>watchOS limit</key>
 		<string>watchOS 限制</string>
+		<key>widening launchd folder to %o failed (vnode chmod returned above; dir restore ok=%d)</key>
+		<string>将 launchd 文件夹放宽为 %o 失败（vnode chmod 返回见上；目录恢复 ok=%d）</string>
+		<key>writing temp disabled.plist bytes failed errno=%d</key>
+		<string>写入临时 disabled.plist 字节失败 errno=%d</string>
 		<key>writing the copy failed</key>
 		<string>写入副本失败</string>
 		<key>—— Cyanide %@ · iOS %@ · %@ ——</key>
@@ -7520,6 +8306,356 @@ $1
 			<string>^IP\ ([\s\S]*)$</string>
 			<key>template</key>
 			<string>IP $1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^A\ page\ holds\ as\ many\ icons\ as\ the\ portrait\ grid\.\ If\ the\ landscape\ grid\ has\ fewer\ places,\ the\ last\ icons\ on\ a\ full\ page\ only\ appear\ in\ portrait\.\ The\ iPad's\ Dock\ sizes\ itself\.\ Page\ defaults\ are\ ([0-9]+)\ icons\ on\ page\ one\ and\ ([0-9]+)\ on\ later\ pages\.$</string>
+			<key>template</key>
+			<string>一页可容纳与竖屏网格相同数量的图标。如果横屏网格位置较少，满页最后的图标只会在竖屏显示。iPad 的程序坞会自动调整大小。页面默认值为第一页 $1 个图标、后续页面 $2 个图标。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([\s\S]*)\ needs\ kernel\ access,\ and\ there\ is\ no\ active\ session\.\
+\
+([\s\S]*)\ now\?\ Only\ kernel\ access\ is\ acquired\ —\ no\ tweaks\ are\ applied\.\ It\ takes\ about\ 30–60\ seconds;\ keep\ Cyanide\ open\ in\ the\ foreground\.\ A\ failed\ run\ can\ restart\ the\ device\.$</string>
+			<key>template</key>
+			<string>$1 需要内核访问权限，但当前没有活动会话。
+
+现在$2吗？仅获取内核访问权限——不会应用任何微调。大约需要 30–60 秒；请保持 Cyanide 在前台打开。运行失败可能导致设备重启。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^OTA\ Updates\ edits\ launchd's\ disabled\.plist\ and\ needs\ kernel\ access,\ and\ there\ is\ no\ active\ session\.\
+\
+([\s\S]*)\ now\?\ Only\ kernel\ access\ is\ acquired\ —\ no\ tweaks\ are\ applied\.\ It\ can\ take\ a\ minute,\ and\ a\ failed\ run\ can\ restart\ the\ device\.$</string>
+			<key>template</key>
+			<string>OTA 更新会编辑 launchd 的 disabled.plist 并需要内核访问权限，但当前没有活动会话。
+
+现在$1吗？仅获取内核访问权限——不会应用任何微调。可能需要一分钟，运行失败可能导致设备重启。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Cyanide\ has\ a\ kernel\ profile\ for\ this\ device\ and\ build\ \(([\s\S]*)\)([\s\S]*),\ but\ it\ has\ not\ been\ tested\ on\ a\ phone\ yet\.\ A\ run\ may\ fail\ or\ restart\ the\ phone\.\ Please\ send\ the\ log\ either\ way\.\ You\ can\ turn\ this\ off\ here\ at\ any\ time\.$</string>
+			<key>template</key>
+			<string>Cyanide 已有此设备与版本的内核配置（$1）$2，但尚未在手机上测试。运行可能失败或导致手机重启。无论结果如何，请发送日志。你可以随时在此关闭。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Not\ tested\ yet\ on\ this\ device\ and\ build\ \(([\s\S]*)\)\.\
+\
+Cyanide\ has\ ([\s\S]*),\ so\ Experimental\ mode\ can\ try\.\ It\ may\ fail\ or\ restart\ the\ phone;\ please\ send\ the\ log\ either\ way\.$</string>
+			<key>template</key>
+			<string>尚未在此设备和版本（$1）上测试。
+
+Cyanide 拥有 $2，因此实验模式可以尝试。它可能失败或导致手机重启；无论结果如何，请发送日志。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^\
+\
+⚠️\ This\ iOS\ version\ force\-enables\ ([\s\S]*):\ launchd\ starts\ them\ even\ when\ disabled\.plist\ lists\ them\.\ They\ cannot\ be\ turned\ off\ and\ are\ not\ offered\ here\.$</string>
+			<key>template</key>
+			<string>
+
+⚠️ 此 iOS 版本强制启用 $1：即使 disabled.plist 列出了它们，launchd 仍会启动。无法关闭，因此这里不提供相关开关。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Incomplete\ search\.\ Showing\ ([0-9]+)\ matches\.\ Some\ folders\ were\ unreadable\ or\ a\ limit\ was\ reached\ \(([0-9]+)\ results,\ ([0-9]+)\ entries\ or\ ([-0-9]+(?:\.[0-9]+)?)\ s\)\.$</string>
+			<key>template</key>
+			<string>搜索不完整。显示 $1 个匹配项。部分文件夹无法读取或已达到上限（$2 条结果、$3 个条目或 $4 秒）。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([\s\S]*)Run\ ([\s\S]*)\ now\?\ No\ tweaks\ are\ applied,\ and\ the\ log\ is\ shown\ while\ it\ runs\.\ It\ takes\ a\ minute;\ keep\ Cyanide\ open\ in\ the\ foreground\.([\s\S]*)$</string>
+			<key>template</key>
+			<string>$1现在运行$2吗？不会应用任何微调，运行期间会显示日志。大约需要一分钟；请保持 Cyanide 在前台打开。$3</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^This\ is\ Cyanide\ Terminus\.\ It\ only\ runs\ on\ iOS\ 27\.0\ to\ 27\.2\.1\.\
+\
+Your\ device\ has\ iOS\ ([\s\S]*)\.\ Please\ use\ Cyanide\ 1\.x\ instead:\ github\.com/kolbicz/Cyanide$</string>
+			<key>template</key>
+			<string>这是 Cyanide Terminus。它仅支持 iOS 27.0 到 27.2.1。
+
+你的设备运行 iOS $1。请改用 Cyanide 1.x：github.com/kolbicz/Cyanide</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Not\ supported\ on\ iOS\ ([\s\S]*)\.\
+\
+Apple\ fixed\ the\ Apple\ Neural\ Engine\ flaw\ Cyanide\ relies\ on\ in\ iOS\ 27\.3,\ so\ it\ only\ works\ up\ to\ 27\.2\.1\.$</string>
+			<key>template</key>
+			<string>iOS $1 不支持。
+
+Apple 在 iOS 27.3 中修复了 Cyanide 所依赖的 Apple Neural Engine 漏洞，因此它最高仅支持到 27.2.1。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([\s\S]*)\ ·\ QoS\ ([\s\S]*)\ ·\ priority\ ([0-9]+)/([0-9]+)\
+user\ ([-0-9]+(?:\.[0-9]+)?)\ s\ ·\ system\ ([-0-9]+(?:\.[0-9]+)?)\ s$</string>
+			<key>template</key>
+			<string>$1 · QoS $2 · 优先级 $3/$4
+用户态 $5 秒 · 内核态 $6 秒</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^in\-place:\ file\ still\ not\ writable\ after\ mode\ widen\ and\ chown\ \(sandbox_check\ write=([0-9]+),\ mode\ restore=([0-9]+)\)$</string>
+			<key>template</key>
+			<string>就地写入：放宽权限模式并 chown 后文件仍不可写（sandbox_check write=$1，mode restore=$2）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^\
+\
+Update\ settings\ not\ made\ by\ Cyanide,\ for\ example\ by\ a\ beta\ profile\ or\ another\ update\ blocker:([\s\S]*)$</string>
+			<key>template</key>
+			<string>
+
+不是由 Cyanide 写入的更新设置（例如测试版描述文件或其他更新阻止工具）：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^in\-place\ result:\ write=([0-9]+)\ verified=([0-9]+)\ attrsRestored=([0-9]+)\ \(original\ backup\ saved\ in\ Documents\)$</string>
+			<key>template</key>
+			<string>就地写入结果：write=$1 verified=$2 attrsRestored=$3（原始备份已保存到 Documents）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^widening\ launchd\ folder\ to\ ([0-7]+)\ failed\ \(vnode\ chmod\ returned\ above;\ dir\ restore\ ok=([0-9]+)\)$</string>
+			<key>template</key>
+			<string>将 launchd 文件夹放宽为 $1 失败（vnode chmod 返回见上；目录恢复 ok=$2）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^open\ temp\ disabled\.plist\ failed\ errno=([0-9]+)\ \(sandbox\ check\ dir\ write\-data\ above\)$</string>
+			<key>template</key>
+			<string>打开临时 disabled.plist 失败 errno=$1（见上方 sandbox 目录 write-data 检查）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^in\-place:\ original\ disabled\.plist\ unreadable\ \(errno\ ([0-9]+)\);\ not\ overwriting$</string>
+			<key>template</key>
+			<string>就地写入：原始 disabled.plist 无法读取（errno $1）；未覆盖</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^in\-place:\ stat\ disabled\.plist\ failed\ or\ not\ a\ regular\ file\ \(errno\ ([0-9]+)\)$</string>
+			<key>template</key>
+			<string>就地写入：stat disabled.plist 失败或不是常规文件（errno $1）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^APFS\ chown\ of\ temp\ disabled\.plist\ to\ ([0-9]+):([0-9]+)\ failed\ \(see\ \[APFS\-T\]\)$</string>
+			<key>template</key>
+			<string>临时 disabled.plist 的 APFS chown 设为 $1:$2 失败（参见 [APFS-T]）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^in\-place:\ open\ existing\ disabled\.plist\ O_WRONLY\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>就地写入：以 O_WRONLY 打开现有 disabled.plist 失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^APFS\ chmod\ of\ temp\ disabled\.plist\ to\ ([0-7]+)\ failed\ \(see\ \[APFS\-T\]\)$</string>
+			<key>template</key>
+			<string>临时 disabled.plist 的 APFS chmod 设为 $1 失败（参见 [APFS-T]）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Userspace\ snapshot\ ·\ ([\s\S]*)\
+RAM\ ([\s\S]*)\ ·\ CPU\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>用户态快照 · $1
+内存 $2 · CPU $3</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^plist\ serialization\ failed\ or\ too\ large\ \(([0-9]+)\ bytes\)$</string>
+			<key>template</key>
+			<string>plist 序列化失败或过大（$1 字节）</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([0-9]+):([0-9]+)\ ·\ Keep\ Cyanide\ open\ until\ it's\ done\.$</string>
+			<key>template</key>
+			<string>$1:$2 · 完成前请保持 Cyanide 打开。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^writing\ temp\ disabled\.plist\ bytes\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>写入临时 disabled.plist 字节失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^truncate\ temp\ disabled\.plist\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>截断临时 disabled.plist 失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^rename\ temp\ disabled\.plist\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>重命名临时 disabled.plist 失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^close\ temp\ disabled\.plist\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>关闭临时 disabled.plist 失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^fsync\ temp\ disabled\.plist\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>fsync 临时 disabled.plist 失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^disabled\.plist\ could\ not\ be\ written:\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>无法写入 disabled.plist：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^stat\ disabled\.plist\ dir\ failed\ errno=([0-9]+)$</string>
+			<key>template</key>
+			<string>stat disabled.plist 目录失败 errno=$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>Removed ([0-9]+) update message(s?) from Settings\. </string>
+			<key>template</key>
+			<string>已从“设置”移除 $1 条更新消息。 </string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Showing\ ([0-9]+)\ of\ ([0-9]+)\ live\ threads\.$</string>
+			<key>template</key>
+			<string>显示 $1 个活动线程，共 $2 个。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Could\ not\ read\ app\ containers:\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>无法读取应用容器：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>([0-9]+) update notice(s?) couldn't be removed\.</string>
+			<key>template</key>
+			<string>无法移除 $1 条更新通知。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Could\ not\ open\ Wallet\ cards:\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>无法打开钱包卡片：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Could\ not\ read\ Wallet\ cards:\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>无法读取钱包卡片：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([0-9]+)\ processes\ ·\ ([0-9]+)\ threads$</string>
+			<key>template</key>
+			<string>$1 个进程 · $2 个线程</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Could\ not\ read\ ([\s\S]*):\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>无法读取 $1：$2</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([0-9]+)\ force\-enabled\ by\ iOS\ 27$</string>
+			<key>template</key>
+			<string>iOS 27 强制启用 $1 个</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^PID\ ([0-9]+)\ ·\ ([0-9]+)\ threads$</string>
+			<key>template</key>
+			<string>PID $1 · $2 个线程</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([\s\S]*)\ failed\.\ Check\ the\ log\.$</string>
+			<key>template</key>
+			<string>$1 失败。请查看日志。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([\s\S]*)\ Wasn't\ Decrypted$</string>
+			<key>template</key>
+			<string>$1 未能解密</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Continuing\ with\ ([\s\S]*)…$</string>
+			<key>template</key>
+			<string>正在继续执行$1…</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([0-9]+)\ ops\ ·\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>$1 次操作 · $2</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Clearing\ ([\s\S]*)\ failed\.$</string>
+			<key>template</key>
+			<string>清除 $1 失败。</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^OTA\ failed:\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>OTA 失败：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^removexattr:\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>removexattr：$1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Decrypting\ ([\s\S]*)$</string>
+			<key>template</key>
+			<string>正在解密 $1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Priority\ ([0-9]+)$</string>
+			<key>template</key>
+			<string>优先级 $1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^&lt;([0-9]+)\ bytes&gt;$</string>
+			<key>template</key>
+			<string>&lt;$1 字节&gt;</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^Thread\ ([0-9]+)$</string>
+			<key>template</key>
+			<string>线程 $1</string>
+		</dict>
+		<dict>
+			<key>pattern</key>
+			<string>^([0-9]+)\ names$</string>
+			<key>template</key>
+			<string>$1 个名称</string>
 		</dict>
 	</array>
 </dict>
