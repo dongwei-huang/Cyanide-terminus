@@ -11,7 +11,7 @@ There are three roles. You can do one, two or all three.
 | --- | --- | --- |
 | **Requester** | Yes | Tell us exactly what your device runs |
 | **Deriver** | No, a Mac is enough | Work out the offsets from Apple's kernelcache |
-| **Tester** | Yes | Run an unverified build and send the probe report |
+| **Tester** | Yes | Run an unverified build and send the log |
 
 ## 1. Requester: report your device
 
@@ -106,17 +106,15 @@ welcome too. Link the pull request in the issue.
 New profiles are merged as **unverified** and stay so until someone runs
 them on the device.
 
-1. Install a build that contains the profile. Start with no tweaks enabled.
-2. Run **Settings → Actions → Terminus Offset Probe**. It reports the device,
-   whether kernel read/write came up, the self-test results, the live kernel
-   slide, `allproc` and `kernproc`, and, if you allow it, the RemoteCall
-   offsets resolved at runtime.
-3. Share the report on the issue or pull request.
-4. If kernel read/write works, try **SBCustomizer** first, then other tweaks
-   one at a time.
+1. Install a build that contains the profile.
+2. Turn on **SBCustomizer** only and apply it. This brings up kernel
+   read/write first, then the SpringBoard session.
+3. Share the log on the issue or pull request (**Settings → Share Log**),
+   whether it worked or not.
+4. If it worked, try other tweaks one at a time.
 
 **Risk:** a wrong offset usually makes the kernel panic and the device
-reboot. That does not damage the device, and the probe changes nothing that
+reboot. That does not damage the device, and SBCustomizer changes nothing that
 survives a reboot. You may lose unsaved work in other apps. If the device
 panics, attach the panic log (Settings → Privacy & Security → Analytics &
 Improvements → Analytics Data → `panic-full-…`) and remove device
@@ -127,7 +125,7 @@ identifiers before posting.
 | Status | Meaning |
 | --- | --- |
 | candidate | Offsets derived, not yet run in Cyanide |
-| kernel r/w | Probe shows kernel read/write and self-tests passing |
+| kernel r/w | The log shows kernel read/write coming up |
 | tweaks | Tweaks confirmed applying on the device |
 
 The README support table and [`tools/terminus/VALIDATION.md`](tools/terminus/VALIDATION.md)
@@ -135,7 +133,7 @@ list each pair's current status.
 
 ## Devices that can't be added
 
-- **iOS 17 to 26** use the DarkSword path, which needs no per-device
-  profile. If such a device fails, file a bug report instead.
+- **iOS versions before 27.0** belong to the separate Cyanide 1.x release.
+  Terminus contains no acquisition backend for those systems.
 - **A device on a newer build than any profile:** each iOS update needs new
   offsets, even for a device that is already supported.

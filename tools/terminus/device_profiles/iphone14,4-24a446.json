@@ -29,7 +29,7 @@
   ],
   "remotecall": "KRWDuoRemoteCallTarget24A446H18Phone14 (shared with 13 Pro and iPhone 14; PID-hash-only)",
   "runtime_validated": false,
-  "kernel_sha256": "8998bb1923f0e4939cc2aadeb6c6747d062366cc817292a6d748dfe505ce895a",
+  "kernel_sha256": "d99b7719ad4b367db264a7682806aecaf6e0621c6761d07325a58337319d4238",
   "firmware": {
     "ipsw_sha256": "cac2ee4248bf36e8a14afc39ac6594f2950e4e578b85901c7a97bd4eaad21052",
     "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/0748752a-4554-47fe-b07e-36b5702830b8/iPhone14,4_27.0.1_24A446_Restore.ipsw"

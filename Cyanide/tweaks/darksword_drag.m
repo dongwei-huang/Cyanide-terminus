@@ -13,6 +13,7 @@
 #import "../TaskRop/RemoteCall.h"
 #import "../LogTextView.h"   // mirror printf into the chain log
 #import "darksword_tweaks.h"
+#import "remote_objc.h"
 
 #import <dlfcn.h>
 #import <stdint.h>
@@ -20,7 +21,13 @@
 #import <stdio.h>
 #import <string.h>
 
+#define DRAG_ADDRESS_MASK 0x0000007fffffffffULL
+#define DRAG_PAGE_MASK 0x3fffULL
+#define DRAG_CODE_WORDS 16
+
 typedef struct {
+    const char *name;       // the setter that was found
+    uint64_t entry, code;   // its address here, and past the thunk
     uint64_t g, revVar, revOnce;
     uint32_t valOff, revOff;
     bool gated, isFloat;
@@ -52,14 +59,17 @@ static bool drag_find(drag_t *o)
         NULL
     };
     void *fp = NULL;
-    for (int i = 0; kSetters[i] && !fp; i++) fp = dlsym(RTLD_DEFAULT, kSetters[i]);
+    const char *name = NULL;
+    for (int i = 0; kSetters[i] && !fp; i++) fp = dlsym(RTLD_DEFAULT, name = kSetters[i]);
     if (!fp) {
         void *h = dlopen("/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore", RTLD_LAZY);
-        for (int i = 0; kSetters[i] && !fp; i++) if (h) fp = dlsym(h, kSetters[i]);
+        for (int i = 0; kSetters[i] && !fp; i++) if (h) fp = dlsym(h, name = kSetters[i]);
         if (!fp) { printf("[DRAG] UIAnimationDragCoefficient setter not found\n"); return false; }
     }
 
     uint64_t pc = drag_strip_fp(fp);
+    o->name = name;
+    o->entry = pc;
     const uint32_t *c = (const uint32_t *)pc;
 
     // Follow a single B/BL thunk if present.
@@ -70,6 +80,8 @@ static bool drag_find(drag_t *o)
             break;
         }
     }
+
+    o->code = pc;
 
     uint64_t pg[32] = {0}, pv[32] = {0}, g = 0, rV = 0, rO = 0;
     uint32_t vOff = 0, rOff = 0;
@@ -122,12 +134,50 @@ static bool drag_find(drag_t *o)
     return true;
 }
 
+// The addresses in d are the ones in Cyanide. SpringBoard can have the system
+// libraries somewhere else (it does on A20), all moved by the same distance.
+// Ask SpringBoard where its setter is, and make sure the same code is there
+// before anything is written relative to it.
+static bool drag_move_to_springboard(drag_t *d)
+{
+    uint64_t name = r_alloc_str(d->name);
+    if (!name) return false;
+    uint64_t entry = r_dlsym_call(R_TIMEOUT, "dlsym", (uint64_t)-2, name, 0, 0, 0, 0, 0, 0);
+    bool found = r_last_call_ok() && entry;
+    r_free(name);
+    if (!found) {
+        printf("[DRAG] %s not found in SpringBoard\n", d->name);
+        return false;
+    }
+
+    uint64_t distance = (entry & DRAG_ADDRESS_MASK) - (d->entry & DRAG_ADDRESS_MASK);
+    uint32_t code[DRAG_CODE_WORDS] = {0};
+    // At the same address it is the same library. Its code can't be read
+    // everywhere (not on A13), and there is no need to.
+    bool same = distance == 0 ||
+                ((distance & DRAG_PAGE_MASK) == 0 &&
+                 remote_read(d->code + distance, code, sizeof(code)) &&
+                 memcmp(code, (const void *)d->code, sizeof(code)) == 0);
+    printf("[DRAG] %s in SpringBoard 0x%llx distance 0x%llx same code=%d\n", d->name,
+           (unsigned long long)(entry & DRAG_ADDRESS_MASK), (unsigned long long)distance, same);
+    if (!same) return false;
+
+    d->g += distance;
+    if (d->revVar) d->revVar += distance;
+    if (d->revOnce) d->revOnce += distance;
+    return true;
+}
+
 bool darksword_drag_coefficient_apply(double coefficient)
 {
     darksword_journal_begin(DSTweakDragCoefficient);
-    drag_t d;
+    drag_t d = {0};
     if (!drag_find(&d)) {
         printf("[DRAG] find failed\n");
+        return false;
+    }
+    if (!drag_move_to_springboard(&d)) {
+        printf("[DRAG] SpringBoard's drag coefficient could not be located; nothing was changed\n");
         return false;
     }
 

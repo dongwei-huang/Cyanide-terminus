@@ -389,19 +389,26 @@ static void log_prune_old_sessions(NSInteger keep) {
     }
 }
 
-void log_session_begin(void) {
+// Counts the opened session files, so a tool only ever finishes its own.
+static unsigned log_session_number = 0;
+
+static unsigned log_session_open(BOOL onlyIfNone) {
     NSURL *dir = nil;
     @autoreleasepool {
         dir = log_session_dir_url();
-        if (!dir) return;
+        if (!dir) return 0;
         [[NSFileManager defaultManager] createDirectoryAtURL:dir
                                  withIntermediateDirectories:YES
                                                   attributes:nil
                                                        error:nil];
     }
-    if (!dir) return;
+    if (!dir) return 0;
 
     pthread_mutex_lock(&log_mutex);
+    if (onlyIfNone && log_file) {
+        pthread_mutex_unlock(&log_mutex);
+        return 0;
+    }
     FILE *newFile = NULL;
     NSString *newPath = nil;
     NSDateFormatter *df = [[NSDateFormatter alloc] init];
@@ -431,10 +438,11 @@ void log_session_begin(void) {
     }
     if (!newFile || !newPath.length) {
         pthread_mutex_unlock(&log_mutex);
-        return;
+        return 0;
     }
     if (log_file) fclose(log_file);
     log_file = newFile;
+    unsigned session = ++log_session_number;
     strlcpy(log_file_path_c, newPath.fileSystemRepresentation, sizeof(log_file_path_c));
     log_fsync_interval_ns = LOG_FSYNC_INTERVAL_NS;
     log_tail_limit_bytes  = 0;
@@ -519,6 +527,19 @@ void log_session_begin(void) {
     pthread_mutex_unlock(&log_mutex);
 
     log_prune_old_sessions(LOG_SESSIONS_KEEP);
+    return session;
+}
+
+void log_session_begin(void) {
+    (void)log_session_open(NO);
+}
+
+// For kernel access and tools started outside the queue run. After a fresh
+// launch nothing had opened a session file, so their output reached live.log
+// only and Share Log offered the previous run. An open session is kept: its
+// tail already takes this output, and rotating would split one run's log.
+unsigned log_session_begin_if_none(void) {
+    return log_session_open(YES);
 }
 
 void log_session_end(void) {
@@ -552,8 +573,7 @@ void log_session_flush(void) {
 // durable; from here on the file only collects the background tail (idle-park
 // worker, live-tweak loops), at the slower cadence and up to the tail limit.
 // The next log_session_begin() puts the run cadence back.
-void log_session_run_finished(void) {
-    pthread_mutex_lock(&log_mutex);
+static void log_session_run_finished_locked(void) {
     if (log_file) {
         fflush(log_file);
         fcntl(fileno(log_file), F_FULLFSYNC, 0);
@@ -563,6 +583,17 @@ void log_session_run_finished(void) {
         log_fsync_interval_ns = LOG_SESSION_TAIL_FSYNC_INTERVAL_NS;
         log_tail_limit_bytes  = size + LOG_SESSION_TAIL_MAX_BYTES;
     }
+}
+
+void log_session_run_finished(void) {
+    pthread_mutex_lock(&log_mutex);
+    log_session_run_finished_locked();
+    pthread_mutex_unlock(&log_mutex);
+}
+
+void log_session_finish(unsigned session) {
+    pthread_mutex_lock(&log_mutex);
+    if (session != 0 && session == log_session_number) log_session_run_finished_locked();
     pthread_mutex_unlock(&log_mutex);
 }
 
@@ -800,16 +831,21 @@ static UIColor *colorForLogLine(NSString *line) {
     self.textContainerInset = UIEdgeInsetsMake(14, 16, 24, 16);
     self.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAlways;
     _followTail = YES;
-
-    _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
-    _displayLink.preferredFramesPerSecond = 60;
-    [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (self.window) {
-        _renderedLineCount = 0;
+    // The parent can leave the window without removing this child. A scheduled
+    // display link retains its target, so release it at the window boundary.
+    if (!self.window) {
+        [_displayLink invalidate];
+        _displayLink = nil;
+        return;
+    }
+    if (!_displayLink) {
+        _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick)];
+        _displayLink.preferredFramesPerSecond = 60;
+        [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
         _followTail = YES;
         [self refreshLogTextForced:YES];
     }
@@ -947,12 +983,6 @@ static UIColor *colorForLogLine(NSString *line) {
             }
         });
     }
-}
-
-- (void)removeFromSuperview {
-    [_displayLink invalidate];
-    _displayLink = nil;
-    [super removeFromSuperview];
 }
 
 @end

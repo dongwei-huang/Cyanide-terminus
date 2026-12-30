@@ -166,15 +166,14 @@
     }
 
     PackageQueue *q = [PackageQueue sharedQueue];
-    NSInteger count = q.pendingCount;
+    NSInteger installs = (NSInteger)q.queuedInstalls.count;
+    NSInteger uninstalls = (NSInteger)q.queuedUninstalls.count;
+    NSInteger count = installs + uninstalls;
 
     if (count == 0) {
         [self setVisible:NO animated:animated];
         return;
     }
-
-    NSInteger installs   = (NSInteger)q.queuedInstalls.count;
-    NSInteger uninstalls = (NSInteger)q.queuedUninstalls.count;
 
     self.titleLabel.text = (count == 1) ? @"1 pending change" : [NSString stringWithFormat:@"%ld pending changes", (long)count];
 

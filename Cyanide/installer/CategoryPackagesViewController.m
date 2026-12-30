@@ -215,16 +215,7 @@ static NSString * const kCatPkgCellID = @"CatPkgCell";
     if (pkg.isInstallDisabled && !pkg.isInstalled) {
         return [self pillWithText:@"DISABLED" background:[[UIColor systemRedColor] colorWithAlphaComponent:0.16] textColor:UIColor.systemRedColor];
     }
-    if (pkg.kind == PackageInstallKindDirectTool ||
-        pkg.kind == PackageInstallKindNanoRegistry ||
-        pkg.kind == PackageInstallKindCallRecordingSound ||
-        pkg.kind == PackageInstallKindHideHomeBar) {
-        if (intent != PackageQueueIntentNone) {
-            return [self pillWithText:@"PENDING" background:[self.view.tintColor colorWithAlphaComponent:0.18] textColor:self.view.tintColor];
-        }
-        if (pkg.kind == PackageInstallKindHideHomeBar && pkg.isInstalled) {
-            return [self pillWithText:@"HIDDEN" background:[UIColor colorWithRed:0.16 green:0.55 blue:0.32 alpha:0.18] textColor:UIColor.systemGreenColor];
-        }
+    if (pkg.kind == PackageInstallKindDirectTool) {
         return [self pillWithText:@"MANUAL" background:[UIColor.secondaryLabelColor colorWithAlphaComponent:0.14] textColor:UIColor.secondaryLabelColor];
     }
     if (pkg.kind == PackageInstallKindRepoTweak) {
@@ -311,10 +302,6 @@ static NSString * const kCatPkgCellID = @"CatPkgCell";
     NSString *symbol;
     if (intent != PackageQueueIntentNone) {
         title = @"Cancel"; color = UIColor.systemGrayColor; symbol = @"xmark.circle";
-    } else if (pkg.kind == PackageInstallKindHideHomeBar) {
-        title = pkg.isInstalled ? @"Restore" : @"Hide";
-        color = pkg.isInstalled ? UIColor.systemRedColor : self.view.tintColor;
-        symbol = pkg.isInstalled ? @"arrow.clockwise" : @"line.3.horizontal";
     } else if (pkg.isInstalled) {
         title = (pkg.kind == PackageInstallKindRepoTweak) ? @"Remove" : @"Deactivate";
         color = UIColor.systemRedColor; symbol = @"power";

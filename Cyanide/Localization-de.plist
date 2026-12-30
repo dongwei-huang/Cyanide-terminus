@@ -85,12 +85,96 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>Absturzprotokolle und App-Caches</string>
+		<key>Delete crash logs</key>
+		<string>Absturzprotokolle löschen</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Prozesse ohne Kernel-Zugriff untersuchen</string>
 		<key>Invalid request.</key>
 		<string>Ungültige Anfrage.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Eine andere Anfrage für die Ortungsdienste kam zuerst.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Eine neuere Anfrage für die Ortungsdienste hat diese ersetzt.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Absturzprotokolle können nur mit Kernelzugriff gelesen werden. Tippe hier, um Terminus auszuführen.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Verbindung zu SpringBoard wird hergestellt. Das kann etwa eine Minute dauern. Lass Cyanide geöffnet.</string>
+		<key>Reading the current value…</key>
+		<string>Aktueller Wert wird gelesen …</string>
+		<key>Allow Updates Again</key>
+		<string>Updates wieder erlauben</string>
+		<key>Block Updates</key>
+		<string>Updates blockieren</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Updates sind wieder erlaubt. Starte das Gerät neu, um den Vorgang abzuschließen.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Updates sind nach einem Neustart blockiert. Eine bereits angezeigte Update-Meldung kann bestehen bleiben.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Updates sind blockiert. Das gilt ab dem nächsten Neustart.</string>
+		<key>Updates are not blocked.</key>
+		<string>Updates sind nicht blockiert.</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>Das wird auf der iPhone-11-Familie und dem iPhone SE (2. Generation) mit iOS 27 noch nicht unterstützt. Es wurde nichts geändert.</string>
+		<key>The file could not be read.</key>
+		<string>Die Datei konnte nicht gelesen werden.</string>
+		<key>Parallax</key>
+		<string>Parallaxe</string>
+		<key>AirDrop for Everyone</key>
+		<string>AirDrop für alle</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>Parallaxe ausschalten</string>
+		<key>Restore Parallax</key>
+		<string>Parallaxe wiederherstellen</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>10-Minuten-Limit entfernen</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>10-Minuten-Limit wiederherstellen</string>
+		<key>Remove Dock Highlight</key>
+		<string>Dock-Glanz entfernen</string>
+		<key>Remove Folder Highlights</key>
+		<string>Ordner-Glanz entfernen</string>
+		<key>Remove Widget Highlights</key>
+		<string>Widget-Glanz entfernen</string>
+		<key>Remove Glass Shadows</key>
+		<string>Glas-Schatten entfernen</string>
+		<key>Dock Without Glass</key>
+		<string>Dock ohne Glas</string>
+		<key>Lock Screen Without Glass</key>
+		<string>Sperrbildschirm ohne Glas</string>
+		<key>Apply Glass Settings</key>
+		<string>Glas-Einstellungen anwenden</string>
+		<key>Restore All Glass</key>
+		<string>Alles Glas wiederherstellen</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>Parallaxe ist ausgeschaltet. Jetzt Respring ausführen, um es anzuwenden?</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>Parallaxe ist wieder normal. Jetzt Respring ausführen, um es anzuwenden?</string>
+		<key>Parallax is turned off.</key>
+		<string>Parallaxe ist ausgeschaltet.</string>
+		<key>Parallax is on.</key>
+		<string>Parallaxe ist eingeschaltet.</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>Das 10-Minuten-Limit ist entfernt. Wähle jetzt in den AirDrop-Einstellungen „Jeder“.</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>Das 10-Minuten-Limit ist wieder aktiv. Prüfe in den AirDrop-Einstellungen, wer dir etwas senden kann.</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>Das 10-Minuten-Limit ist entfernt.</string>
+		<key>The 10-minute limit is active.</key>
+		<string>Das 10-Minuten-Limit ist aktiv.</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>Die Glas-Einstellungen sind gespeichert. Jetzt Respring ausführen, um sie anzuwenden?</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>Das Glas ist wieder normal. Jetzt Respring ausführen, um es anzuwenden?</string>
+		<key>The switches now show the saved settings.</key>
+		<string>Die Schalter zeigen jetzt die gespeicherten Einstellungen.</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>Root-Zugriff benötigt Kernel-Zugriff. Zum Starten nach unten ziehen.</string>
+		<key>System Cleanup</key>
+		<string>Systembereinigung</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Die Anfrage für die Ortungsdienste wurde ersetzt, bevor sie fertig war.</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +193,6 @@
 		<string>3-App-Limit</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>A18 begrenzte Suche</string>
-		<key>A18 exploit path</key>
-		<string>A18-Exploit-Pfad</string>
-		<key>A18 interleaved search</key>
-		<string>A18 verschachtelte Suche</string>
-		<key>A18 memory shaping</key>
-		<string>A18 Speicherformung</string>
 		<key>About</key>
 		<string>Über</string>
 		<key>Access</key>
@@ -175,6 +251,8 @@
 		<string>Installer-Änderungen sofort anwenden</string>
 		<key>Apply Lock Screen Duration</key>
 		<string>Sperrbildschirm-Dauer anwenden</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>Nur diesen Tweak jetzt anwenden? Der Rest der Warteschlange bleibt unverändert.</string>
 		<key>Apply Now</key>
 		<string>Jetzt anwenden</string>
 		<key>Apply Pairing Override</key>
@@ -489,6 +567,14 @@
 		<string>Start-Symbolskalierung</string>
 		<key>Home rows</key>
 		<string>Startbildschirm-Zeilen</string>
+		<key>Separate landscape grid</key>
+		<string>Eigenes Raster im Querformat</string>
+		<key>Landscape columns</key>
+		<string>Spalten im Querformat</string>
+		<key>Landscape rows</key>
+		<string>Zeilen im Querformat</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>Aus: Im Querformat wird das gedrehte Hochformat-Raster verwendet.</string>
 		<key>Home scale %</key>
 		<string>Start-Skalierung %</string>
 		<key>How to write Cyanide tweaks</key>
@@ -517,6 +603,10 @@
 		<string>Theme-Ordner importieren…</string>
 		<key>Import failed.</key>
 		<string>Import fehlgeschlagen.</string>
+		<key>One-Time Changes</key>
+		<string>Einmalige Änderungen</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>Diese speichern eine Änderung einmalig direkt auf ihrer eigenen Seite. Sie laufen nicht über die Warteschlange oder „Tweaks anwenden“.</string>
 		<key>In Development</key>
 		<string>In Entwicklung</string>
 		<key>Include Dock</key>
@@ -771,6 +861,12 @@
 		<string>Zurücknehmen</string>
 		<key>Review Folders</key>
 		<string>Ordner überprüfen</string>
+		<key>Close Cyanide?</key>
+		<string>Cyanide schließen?</string>
+		<key>Close Cyanide</key>
+		<string>Cyanide schließen</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>Um weitere Tweaks anzuwenden, schließe Cyanide und öffne es wieder. Ein Neustart ist nicht nötig. In diesem Lauf eingeschaltete Tweaks bleiben in der Warteschlange; alles andere musst du erneut hinzufügen.</string>
 		<key>Run Again</key>
 		<string>Erneut ausführen</string>
 		<key>Run Exploit</key>
@@ -913,8 +1009,6 @@
 		<string>Überwachung</string>
 		<key>Switch to Fastest</key>
 		<string>Zu Schnellste wechseln</string>
-		<key>Switch to pe_v3</key>
-		<string>Zu pe_v3 wechseln</string>
 		<key>Switcher style</key>
 		<string>Umschalter-Stil</string>
 		<key>System</key>
@@ -949,8 +1043,6 @@
 		<string>Oberer Randabstand</string>
 		<key>Traffic History</key>
 		<string>Datenverkehrsverlauf</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>pe_v3-Exploit-Pfad versuchen?</string>
 		<key>Turn system services off and on</key>
 		<string>Systemdienste ein- und ausschalten</string>
 		<key>Turning Off Location Services</key>

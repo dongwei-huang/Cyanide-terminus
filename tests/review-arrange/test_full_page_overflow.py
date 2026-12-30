@@ -76,6 +76,7 @@ static bool r_read_nsstring(uint64_t str, char *out, size_t outLen) {
 @property (nonatomic) uint64_t grid;          // rows << 16 | columns
 @property (nonatomic) uint64_t hiddenLimit;   // 0, or fewer icons than the grid says (a widget's cells)
 @property (nonatomic, retain) NSMutableArray *bounced;
+@property (nonatomic) BOOL isHidden;
 @end
 @implementation FakeListModel
 - (id)init { if ((self = [super init])) { _store = [NSMutableArray new]; _bounced = [NSMutableArray new]; } return self; }
@@ -112,10 +113,25 @@ static bool r_read_nsstring(uint64_t str, char *out, size_t outLen) {
 
 @interface FakeRootFolder : NSObject
 @property (nonatomic, retain) NSMutableArray *views;
+@property (nonatomic) int64_t currentPageIndex;
+@property (nonatomic) BOOL isEditing, ignoresRemoval;
 @end
 @implementation FakeRootFolder
 - (uint64_t)iconListViewCount { return _views.count; }
 - (id)iconListViewAtIndex:(uint64_t)index { return index < _views.count ? _views[index] : nil; }
+// One object stands in for the icon manager, folder controller and folder.
+- (id)rootFolder { return self; }
+- (int64_t)defaultPageIndex { return 1; }      // the Today View is page 0
+- (void)setCurrentPageIndex:(int64_t)page animated:(BOOL)animated { _currentPageIndex = page; }
+- (uint64_t)indexOfList:(id)model {
+    for (NSUInteger i = 0; i < _views.count; i++) if ([_views[i] model] == model) return i;
+    return NSNotFound;
+}
+- (void)removeList:(id)model {
+    uint64_t i = [self indexOfList:model];
+    if (i == NSNotFound || [[model store] count] || _currentPageIndex == (int64_t)i + 1) abort();
+    if (!_ignoresRemoval) [_views removeObjectAtIndex:i];
+}
 @end
 
 static NSMutableArray *gAllIcons;
@@ -272,6 +288,40 @@ int main(void)
             require_all_icons_once(root, @"fill");
             require_condition(page_ids(root, 1).count == 25 && page_ids(root, 2).count == 25,
                               @"fill: short pages filled");
+        }
+
+        // 7. The Dec 2026 bigger-grid run: 105 icons sat behind five empty pages.
+        //    Arranging emptied the last five pages; they go, nothing else does.
+        {
+            FakeRootFolder *root = make_root(@[@20, @24, @0, @0, @0, @0, @0, @21, @21, @21, @21, @22], 20, 25, 5);
+            require_condition(rebalance_page_models((uint64_t)root, 12, 20, 25) >= 0, @"trim: arrange");
+            root.currentPageIndex = 12;                 // looking at the last page
+            uint64_t left = remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 12);
+            require_condition(left == 7 && root.views.count == 7, @"trim: five empty pages removed");
+            require_condition(root.currentPageIndex == 1, @"trim: moved off a page that goes away");
+            require_condition(page_ids(root, 6).count == 5, @"trim: the last icons keep their page");
+            require_all_icons_once(root, @"trim");
+            require_condition(remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 7) == 7, @"trim: twice is harmless");
+        }
+
+        // 8. What the cleanup must leave alone.
+        {
+            FakeRootFolder *root = make_root(@[@20, @0, @3, @0], 20, 25, 5);
+            root.currentPageIndex = 3;
+            require_condition(remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 4) == 3 &&
+                              root.currentPageIndex == 3, @"trim: only the end, and the visible page stays");
+            root = make_root(@[@0, @0, @0], 20, 25, 5);
+            require_condition(remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 3) == 1, @"trim: the first page stays");
+            root = make_root(@[@20, @0, @0], 20, 25, 5);
+            root.isEditing = YES;
+            require_condition(remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 3) == 3, @"trim: not while editing");
+            root.isEditing = NO;
+            [(FakeListView *)root.views[1] model].isHidden = YES;
+            require_condition(remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 3) == 2, @"trim: a hidden page stays");
+            root = make_root(@[@20, @0, @0], 20, 25, 5);
+            root.ignoresRemoval = YES;
+            require_condition(remove_trailing_empty_pages((uint64_t)root, (uint64_t)root, 3) == 3 &&
+                              root.views.count == 3, @"trim: stops when a removal has no effect");
         }
 
         [NSUserDefaults.standardUserDefaults removePersistentDomainForName:domain];

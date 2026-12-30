@@ -1255,6 +1255,24 @@ uint64_t r_ivar_value(uint64_t obj, const char *ivarName)
     return remote_read64(obj + offset);
 }
 
+uint64_t r_main_window_scene(void)
+{
+    uint64_t workspaceCls = r_class("SBMainWorkspace");
+    uint64_t workspace = r_is_objc_ptr(workspaceCls) ? r_msg2_main(workspaceCls, "sharedInstance", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(workspace) && r_responds_main(workspace, "mainWindowScene")) {
+        uint64_t scene = r_msg2_main(workspace, "mainWindowScene", 0, 0, 0, 0);
+        if (r_is_objc_ptr(scene)) return scene;
+    }
+    // iOS 27 dropped -[SBMainWorkspace mainWindowScene].
+    uint64_t appCls = r_class("UIApplication");
+    uint64_t app = r_is_objc_ptr(appCls) ? r_msg2_main(appCls, "sharedApplication", 0, 0, 0, 0) : 0;
+    uint64_t manager = r_is_objc_ptr(app) && r_responds_main(app, "windowSceneManager")
+        ? r_msg2_main(app, "windowSceneManager", 0, 0, 0, 0) : 0;
+    uint64_t scene = r_is_objc_ptr(manager) && r_responds_main(manager, "embeddedDisplayWindowScene")
+        ? r_msg2_main(manager, "embeddedDisplayWindowScene", 0, 0, 0, 0) : 0;
+    return r_is_objc_ptr(scene) ? scene : 0;
+}
+
 uint64_t r_msg2_main_retained(uint64_t obj, const char *selName)
 {
     uint64_t value = r_msg2_main(obj, selName, 0, 0, 0, 0);

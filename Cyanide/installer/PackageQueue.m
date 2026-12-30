@@ -23,6 +23,7 @@ NSString * const PackageQueueDidEnqueueNotification = @"PackageQueueDidEnqueueNo
 // YES until that run posts its completion (or the handoff timeout expires), so
 // isCommitting really means "until its run finishes".
 @property (nonatomic, assign) BOOL awaitingRunCompletion;
+@property (nonatomic, assign) NSUInteger handoffGeneration;
 // Set by -commitOnlyQueuedPackages for the run it hands off to.
 @property (nonatomic, copy, nullable) NSSet<NSString *> *runOnlyKeys;
 @end
@@ -145,16 +146,13 @@ static BOOL PackageShouldAutoQueueForApply(Package *package)
 
 - (NSArray<Package *> *)queuedInstalls
 {
-    NSMutableArray<Package *> *out = [self.installs mutableCopy];
-    if ([self hasExplicitHideHomeBarQueued]) {
-        NSMutableArray<Package *> *onlyHomeBar = [NSMutableArray array];
-        for (Package *p in out) {
-            if (p.kind == PackageInstallKindHideHomeBar) [onlyHomeBar addObject:p];
-        }
-        return onlyHomeBar;
-    }
+    return [self queuedInstallsFromCatalog:[PackageCatalog allPackages]];
+}
 
-    for (Package *p in [PackageCatalog allPackages]) {
+- (NSArray<Package *> *)queuedInstallsFromCatalog:(NSArray<Package *> *)catalog
+{
+    NSMutableArray<Package *> *out = [self.installs mutableCopy];
+    for (Package *p in catalog) {
         if (p.isInstallDisabled) continue;
         if (!PackageCanQueueInstall(p)) continue;
         if (!PackageShouldAutoQueueForApply(p)) continue;
@@ -183,22 +181,13 @@ static BOOL PackageShouldAutoQueueForApply(Package *package)
 
 - (NSArray<Package *> *)queuedUninstalls
 {
-    if (![self hasExplicitHideHomeBarQueued]) return [self.uninstalls copy];
-
-    NSMutableArray<Package *> *onlyHomeBar = [NSMutableArray array];
-    for (Package *p in self.uninstalls) {
-        if (p.kind == PackageInstallKindHideHomeBar) [onlyHomeBar addObject:p];
-    }
-    return onlyHomeBar;
+    return [self.uninstalls copy];
 }
 - (NSInteger)pendingCount                { return (NSInteger)(self.queuedInstalls.count + self.queuedUninstalls.count); }
 
 - (PackageQueueIntent)intentForPackage:(Package *)package
 {
     if (package.kind == PackageInstallKindDirectTool) return PackageQueueIntentNone;
-    BOOL hideHomeBarQueued = [self hasExplicitHideHomeBarQueued];
-    BOOL isHideHomeBar = package.kind == PackageInstallKindHideHomeBar;
-    if (hideHomeBarQueued && !isHideHomeBar) return PackageQueueIntentNone;
     if (!package.isInstalled && !PackageCanQueueInstall(package)) return PackageQueueIntentNone;
     if ([self packageInArray:self.installs matching:package])   return PackageQueueIntentInstall;
     if ([self packageInArray:self.uninstalls matching:package]) return PackageQueueIntentUninstall;
@@ -213,44 +202,6 @@ static BOOL PackageShouldAutoQueueForApply(Package *package)
         if ([p.identifier isEqualToString:package.identifier]) return p;
     }
     return nil;
-}
-
-- (BOOL)hasExplicitHideHomeBarQueued
-{
-    for (Package *p in self.installs) {
-        if (p.kind == PackageInstallKindHideHomeBar) return YES;
-    }
-    for (Package *p in self.uninstalls) {
-        if (p.kind == PackageInstallKindHideHomeBar) return YES;
-    }
-    return NO;
-}
-
-- (NSInteger)pendingCountExcludingPackage:(Package *)package
-{
-    NSInteger count = 0;
-    for (Package *p in self.queuedInstalls) {
-        if (package && [p.identifier isEqualToString:package.identifier]) continue;
-        count++;
-    }
-    for (Package *p in self.queuedUninstalls) {
-        if (package && [p.identifier isEqualToString:package.identifier]) continue;
-        count++;
-    }
-    return count;
-}
-
-- (BOOL)hasQueuedHideHomeBarIntentExcludingPackage:(Package *)package
-{
-    for (Package *p in self.installs) {
-        if (package && [p.identifier isEqualToString:package.identifier]) continue;
-        if (p.kind == PackageInstallKindHideHomeBar) return YES;
-    }
-    for (Package *p in self.uninstalls) {
-        if (package && [p.identifier isEqualToString:package.identifier]) continue;
-        if (p.kind == PackageInstallKindHideHomeBar) return YES;
-    }
-    return NO;
 }
 
 - (BOOL)hasQueuedRepoTweakInstallExcludingPackage:(Package *)package
@@ -287,21 +238,6 @@ static BOOL PackageShouldAutoQueueForApply(Package *package)
             if (reason) *reason = themeReason;
             return NO;
         }
-    }
-
-    BOOL isHideHomeBar = package.kind == PackageInstallKindHideHomeBar;
-    if (isHideHomeBar && [self pendingCountExcludingPackage:package] > 0) {
-        if (reason) {
-            *reason = @"Hide Home Bar changes the system home-indicator asset and needs a respring right after. Clear the current queue, run Hide Home Bar by itself, respring, then queue your other tweaks.";
-        }
-        return NO;
-    }
-
-    if (!isHideHomeBar && [self hasQueuedHideHomeBarIntentExcludingPackage:package]) {
-        if (reason) {
-            *reason = @"Hide Home Bar is already waiting in the queue and must run by itself. Apply or remove Hide Home Bar first, then queue other tweaks after the respring.";
-        }
-        return NO;
     }
 
     if (intent == PackageQueueIntentInstall &&
@@ -411,6 +347,26 @@ static BOOL PackageShouldAutoQueueForApply(Package *package)
     return started;
 }
 
+- (BOOL)commitOnlyPackage:(Package *)package
+{
+    if (package.kind != PackageInstallKindToggle || package.enabledKey.length == 0) return NO;
+    if (self.isCommitting || settings_run_in_flight()) return NO;
+    BOOL turnOff = [self intentForPackage:package] == PackageQueueIntentUninstall;
+    if (!turnOff && package.isInstallDisabled) return NO;
+
+    self.isCommitting = YES;
+    self.awaitingRunCompletion = NO;
+    BOOL applied = [package applyCommittedState:!turnOff];
+    Package *match = [self packageInArray:self.installs matching:package];
+    if (match) [self.installs removeObject:match];
+    match = [self packageInArray:self.uninstalls matching:package];
+    if (match) [self.uninstalls removeObject:match];
+    self.runOnlyKeys = [NSSet setWithObject:package.enabledKey];
+    [self notifyChange];
+    [self finishCommitRunningActions:YES allApplied:applied];
+    return YES;
+}
+
 - (void)applyPackageNow:(Package *)package
 {
     if (package.kind != PackageInstallKindToggle || package.enabledKey.length == 0) return;
@@ -514,13 +470,15 @@ static BOOL PackageShouldAutoQueueForApply(Package *package)
         // Clearing it here let a second commit begin while this run was still
         // applying packages, and that commit's no-run completion could consume
         // this run's preflight note or finish its progress screen.
+        // A completed handoff can still have a timer waiting on the main queue.
+        NSUInteger generation = ++self.handoffGeneration;
         self.awaitingRunCompletion = YES;
         self.isCommitting = YES;
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(600 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             typeof(self) strongSelf = weakSelf;
-            if (!strongSelf || !strongSelf.awaitingRunCompletion) return;
+            if (!strongSelf.awaitingRunCompletion || strongSelf.handoffGeneration != generation) return;
             printf("[INSTALLER] commit-run handoff timed out after 10 min; unlocking the queue\n");
             log_user("[INSTALLER] The last run did not report completion; the install queue is unlocked.\n");
             strongSelf.awaitingRunCompletion = NO;

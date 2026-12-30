@@ -127,16 +127,19 @@ same fields for two builds. The resolved per-target globals and slides include
 A16/A20 `task_shared_region_slide 0x724`, A17 `0x648`, and A13 `0x540`.
 Existing A13 24B156 12,3/5 now select the complete `24B156A13Pro` target;
 `24B156A13` remains for compatibility. A13 `thread_mach_exc_type` in the new
-24B119/24B156 targets is kept at the A13-layout `0x3ac`; the older 24A446 A13
-references use `0xefc`, so this field needs hardware confirmation. The A13
-rcfinder values were low-confidence on some kernels.
+24B119/24B156 targets is kept at the A13-layout `0x3ac`. The three 24A446 A13
+selector rows had `0xefc`, past the end of the `0x5d0` thread; they were
+corrected to `0x3ac` on 2026-12-28, matching the live resolver's
+`thread_mach_exc_os_reason + 4`. The A13 rcfinder values were low-confidence on
+some kernels.
 
-The iPhone 11, 11 Pro, 11 Pro Max and SE 2 on 24A446 are **not admitted**.
-`tests/terminus-profiles` fails for all four: the 11 family has no exact-write
-template and the wrong zero template hash, and the SE 2's planes 93/94 need the
-two-map zero and read values its row does not have. Their RemoteCall targets
-also put `thread_mach_exc_type` at `0xefc`, past the end of the `0x5d0` thread;
-the other A13 builds use `0x3ac`.
+The iPhone 11, 11 Pro, 11 Pro Max and SE 2 on 24A446 are **preliminary tester
+targets**. The earlier static-Duo findings still describe those old rows: the
+11 family has no exact-write template and the wrong zero template hash, and the
+SE 2's planes 93/94 need the two-map zero and read values its row does not have.
+They no longer gate the new path: the current core selects carriers from the
+exact kernelcache and live ANE, and the A13 Legacy session uses the live layout
+resolver. No Cyanide on-device run on 24A446 has been reported yet.
 
 Still blocked: the beta-only iPhone 14 Pro Max (`iPhone15,3`) `24B5089g` build,
 for which no firmware/kernelcache or thread/task layout is available in this
@@ -148,8 +151,8 @@ RemoteCall, and process-viewer offsets are not ported.
 Ported from Revealer-team/Terminus pull requests. Each was runtime-validated
 by its PR author on the physical device (except where noted); none has been
 run with Cyanide. Offsets were trusted from the PR, not re-derived from the
-kernelcache here. Treat every row as a candidate until a tester posts a clean
-Terminus Offset Probe.
+kernelcache here. Treat every row as a candidate until a tester posts a log
+of a clean run.
 
 | Device | iOS | Build | RemoteCall | Source | Upstream evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -170,6 +173,21 @@ Terminus Offset Probe.
 
 Notes:
 
+- `iPhone12,1` / 24B120 (27.2, OTA only) reads and downloads the 24B119
+  image: its `kernelcache.release.iphone12b` member is byte-identical to the
+  24B119 restore IPSW's (member sha256 `b3704e21…cc663`, decoded kernel
+  `8cc8eccc…6e6bc`). From Revealer-team/Terminus #62, run on a physical
+  iPhone12,1/24B120 (socket carrier, legacy overlay RemoteCall). Other phones
+  stay blocked on 24B120.
+- `iPhone18,3` / 24B156: `proc_name` uses `p_comm` at `0x55c` (`0x56d` is
+  `p_name` on this kernel), and `allproc` (`0xfffffe000b868940`) / `kernproc`
+  (`0xfffffe0007f14fa8`) come from the exact kernelcache; they match the
+  FlagFlipper `lara.log` offsets relative to kernbase `0xfffffe0007004000`.
+  From kolbicz/Cyanide-terminus #103.
+- `iPhone14,2`-`14,5` / 24A446: `allproc` `0xfffffff00ad74580` from the
+  proc_iterate loops of the exact kernelcache (decoded SHA-256
+  `d99b7719…`), live-verified on iPhone14,4/24A446 (sandbox escape and OTA
+  writes). From kolbicz/Cyanide-terminus #159.
 - `iPhone16,1` reuses the kernel-R/W profile, RemoteCall block and completed
   model-load acceptance of `iPhone16,2` / 24A446 (identical kernelcache,
   sha256 `71d3232a…feea6f243`). Its only device-specific change is a larger
@@ -221,12 +239,12 @@ Notes:
   thread layout, and `task_shared_region_slide 0x4d4`; allproc/policy stay
   zero. They use `24B156A14`. Not run on hardware.
 - `iPhone14,5` (iPhone 13) / 24A446 has the same kernelcache as the 13 Pro
-  (`d99b7719…`), while `iPhone14,4` (13 mini) has its own (`8998bb19…`).
+  (`d99b7719…`), and so does `iPhone14,4` (13 mini).
   rcfinder on the 13 mini returns the same A15 thread/task layout and PID hash
   `0xfffffff00adb41f8`, so both use `24A446H18Phone14`; no allproc/policy.
 - `iPhone13,1` / `iPhone13,4` (iPhone 12 mini / 12 Pro Max) also share the
   exact 24A446 kernelcache with `iPhone13,2`/`13,3`, so all four A14 iPhone 12
-  variants use the one `24A446Phone12` target and target profile geometry.
+  variants use the one `24A446H13Phone13_3` target and target profile geometry.
 - `iPhone13,2` / `iPhone13,3` (iPhone 12 / 12 Pro) share the 24A446
   kernelcache (`76e0da78…1fd4`). The ANE is `AppleH11ANEInterface`; the hwx-4
   H18 carrier geometry is an assumption from the A13/A15/A16 progression. The
@@ -278,3 +296,23 @@ Notes:
   least trusted row here. A18 Pro, HWX subtype 9; `read_s9_template.hwx` is
   byte-identical to ours and `zero_s9_template.hwx` is a new carrier whose
   sha256 matches the profile. No RemoteCall offsets were ported.
+
+## iOS 27.0 (`24A435`, `24A437`) uses the 27.0.1 profiles
+
+Compared on 2026-12-28 with `compare_kernelcaches.py`, using Apple's release
+kernelcaches from the IPSWs. For every phone below, the 27.0 and 27.0.1
+(`24A446`) kernelcaches have the same size, segments and component addresses,
+and `com.apple.kernel` and the ANE drivers are byte-for-byte the same. The 6 to
+10 KB that differ are in audio, touch, display and similar drivers, and in
+metadata. `build_alias.h` maps these pairs to `24A446`:
+
+- `24A435` and `24A437`: `iPhone14,2`-`14,8`, `iPhone15,2`-`15,5`,
+  `iPhone16,1`-`16,2`, `iPhone17,1`-`17,5`, `iPhone18,1`-`18,5`
+- `24A437` only (no `24A435` firmware exists): `iPhone19,2`, `iPhone19,3`,
+  `iPhone19,7`, `iPhone12,1`, `iPhone12,3`, `iPhone12,5`, `iPhone12,8`
+
+This proves the kernel addresses and layouts, not a run: no phone on 27.0 has
+run Cyanide with these profiles yet. The A13 iPhone 11 family and SE 2 are now
+mapped on 24A437 only; they are preliminary 24A446 targets. The A14 iPhone 12
+family remains unmapped on 27.0: `iPhone13,1`/`iPhone13,4` are blocked on
+24A446, and `iPhone13,2`/`iPhone13,3` are admitted only on 24A446.

@@ -12,7 +12,53 @@
 @property (nonatomic, strong) LogTextView *logView;
 @end
 
+@interface LogSheetBottomFill : UIView
+@end
+@implementation LogSheetBottomFill
+@end
+
+void log_use_dark_sheet(UIViewController *screen, UIColor *bottomColor)
+{
+    UIViewController *presented = screen.navigationController ?: screen;
+    if (!presented.presentingViewController) return;
+    UIPresentationController *sheet = presented.presentationController;
+    if (presented.traitCollection.userInterfaceStyle != UIUserInterfaceStyleDark) {
+        if (@available(iOS 17.0, *)) {
+            sheet.traitOverrides.userInterfaceStyle = UIUserInterfaceStyleDark;
+        } else {
+            sheet.overrideTraitCollection =
+                [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+        }
+    }
+
+    // UIKit's own view around the content. It moves with the sheet, and only
+    // the content inside it is cut to the rounded corners.
+    UIView *frame = sheet.presentedView;
+    if (!frame || frame == presented.view) return;
+    UIView *fill = nil;
+    for (UIView *view in frame.subviews)
+        if ([view isKindOfClass:LogSheetBottomFill.class]) fill = view;
+    if (!fill) {
+        // Taller than the corners, and past the bottom edge for when the sheet
+        // is pulled up.
+        const CGFloat above = 100.0, below = 60.0;
+        fill = [[LogSheetBottomFill alloc] initWithFrame:
+            CGRectMake(0, CGRectGetHeight(frame.bounds) - above, CGRectGetWidth(frame.bounds), above + below)];
+        fill.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+        fill.userInteractionEnabled = NO;
+        [frame insertSubview:fill atIndex:0];
+    }
+    fill.backgroundColor = bottomColor;
+    // In a wide window the sheet floats, and its bottom corners belong there.
+    fill.hidden = sheet.containerView.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact;
+}
+
 @implementation LogViewController
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    log_use_dark_sheet(self, self.view.backgroundColor);
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];

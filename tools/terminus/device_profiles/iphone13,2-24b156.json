@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "same A14 24B156 kernelcache as iPhone13,1/13,3/13,4; target profile and PID-hash-only RemoteCall target shared; not run on hardware",
+  "status": "same A14 24B156 kernelcache as iPhone13,1/13,3/13,4; target profile and PID-hash-only RemoteCall target shared; ANE plan from target.m (subtype 4); Experimental opt-in, not run on hardware",
   "machine": "iPhone13,2",
   "build": "24B156",
   "device": "iPhone 12",
@@ -33,5 +33,11 @@
   "firmware": {
     "ipsw_sha256": "11490c24e2d0b65d1cc8e4ea0180bae3e1b815200817b47e311c4a67bf3b9c3d",
     "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/b7f407dc-c729-4c40-8d78-f9d3b4114bc8/iPhone13,2,iPhone13,3_27.2.1_24B156_Restore.ipsw"
+  },
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "legacy",
+    "plan_supported": true,
+    "unsupported_reasons": []
   }
 }

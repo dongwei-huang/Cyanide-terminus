@@ -7,13 +7,17 @@ body:
   - type: markdown
     attributes:
       value: |
+        **This issue is public.** Before posting text or attachments, remove
+        personal details, device serial numbers, account IDs and access tokens.
+        If you're unsure about a file, leave it out.
+
         Thanks! Please read
         [CONTRIBUTING-offsets.md](https://github.com/kolbicz/Cyanide-terminus/blob/main/CONTRIBUTING-offsets.md)
         first. A pull request is preferred; this form is for people who would
         rather send the files here.
 
-        Profiles are merged as **unverified** until a device owner runs the
-        Terminus Offset Probe on them.
+        Profiles are merged as **unverified** until a device owner has
+        run them.
 
   - type: input
     id: target
@@ -57,14 +61,14 @@ body:
       label: Has it run on a real device?
       options:
         - "No, derived offline only"
-        - "Yes, kernel read/write came up (probe report attached)"
-        - "Yes, tweaks applied (probe report attached)"
+        - "Yes, kernel read/write came up"
+        - "Yes, tweaks applied"
     validations:
       required: true
 
   - type: textarea
     id: probe
     attributes:
-      label: Terminus Offset Probe report
-      description: If it ran on a device, paste the report from Settings → Actions → Terminus Offset Probe.
+      label: Log
+      description: Optional. Share only the relevant excerpt after removing private details.
       render: text

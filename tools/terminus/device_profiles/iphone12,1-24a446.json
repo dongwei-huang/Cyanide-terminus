@@ -28,7 +28,7 @@
   ],
   "remotecall": "KRWDuoRemoteCallTarget24A446A13 (allproc 0xfffffff00ad18140, PID hash 0xfffffff00ad56f88, A13 thread layout)",
   "runtime_validated": false,
-  "kernel_sha256": "a1918ee93c86d22dca5312fbe50c554fc1169317155aa3aeb4d1e86339dd1a71",
+  "kernel_sha256": "813be26ab6bd1d8de211904eca413a1a2ebf79989f90c33a48ff0f2fcff99036",
   "firmware": {
     "ipsw_sha256": "7db7aad7de690ce90bcbbea327047f425700bc4b023afe5f69d6e2c23c73e63e",
     "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/0ff99efa-0099-463a-85d0-8d0c83b3a7a1/iPhone12,1_27.0.1_24A446_Restore.ipsw"

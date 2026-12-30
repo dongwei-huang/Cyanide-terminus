@@ -8,10 +8,14 @@
 
 #import <stdbool.h>
 
-bool sbcustomizer_apply(int dockIcons, int hsCols, int hsRows, bool hideLabels,
+// landscapeCols/landscapeRows: the Home Screen grid while the device is held
+// sideways (iPad). 0 = the portrait grid turned around.
+bool sbcustomizer_apply(int dockIcons, int hsCols, int hsRows,
+                        int landscapeCols, int landscapeRows, bool hideLabels,
                         bool arrangePages, int firstPageIcons, int otherPageIcons,
                         bool autoDockApp, const char *dockAppBundleID);
-bool sbcustomizer_apply_in_session(int dockIcons, int hsCols, int hsRows, bool hideLabels,
+bool sbcustomizer_apply_in_session(int dockIcons, int hsCols, int hsRows,
+                                   int landscapeCols, int landscapeRows, bool hideLabels,
                                    bool arrangePages, int firstPageIcons, int otherPageIcons,
                                    bool autoDockApp, const char *dockAppBundleID);
 

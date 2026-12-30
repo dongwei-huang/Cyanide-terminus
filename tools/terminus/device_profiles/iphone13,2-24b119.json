@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "same A14 24B119 kernelcache as the other iPhone 12 variants; target profile matches 24B156; RemoteCall shares 24B156A14; not run on hardware",
+  "status": "same A14 24B119 kernelcache as the other iPhone 12 variants; target profile matches 24B156; RemoteCall shares 24B156A14; ANE plan from target.m (subtype 4); Experimental opt-in, not run on hardware",
   "machine": "iPhone13,2",
   "build": "24B119",
   "device": "iPhone 12",
@@ -33,5 +33,11 @@
   "firmware": {
     "ipsw_sha256": "ecfecbae1ec23f5bdd502886f24745a152d8e5b81abeaa54c7a17c0327a07649",
     "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/e42b4fa4-b87e-4bce-b076-ef7dd9121ce1/iPhone13,2,iPhone13,3_27.2_24B119_Restore.ipsw"
+  },
+  "terminus_plan": {
+    "carrier": null,
+    "geometry_class": "legacy",
+    "plan_supported": true,
+    "unsupported_reasons": []
   }
 }

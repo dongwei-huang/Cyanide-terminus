@@ -4,21 +4,24 @@
 
 | | |
 | --- | --- |
-| 🧪 Terminus (beta) | iPhone 17 Pro Max (`iPhone18,2`) on iOS **27.0.1** (`24A446`) — tweaks confirmed applying on-device; see [Beta 3](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-3) |
+| 🧪 Terminus (beta) | Tweaks confirmed with Beta 5 or 6: iPhone 11 Pro on **27.2.1**; iPhone 12 and 12 Pro on **27.0.1**; iPhone 13 on **27.0**; iPhone 14 on **27.0.1**; iPhone 15 Pro Max on **27.2** and **27.2.1**; iPhone 16, 16 Pro and 16 Pro Max on **27.2.1**; iPhone 17 on **27.0**; iPhone 17 Pro on **27.0** and **27.2.1**; iPhone 17 Pro Max on **27.0** and **27.0.1**; iPhone Air on **27.0.1**; iPhone 18 Pro on **27.0.1** and **27.2.1**; iPhone 18 Pro Max on **27.2** and **27.2.1**; iPad Air 5 (`iPad13,17`) on **27.0** and **27.0.1**; see [Beta 7](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-7). The rows below may still list some of these as untested |
 | 🧪 Terminus (untested) | iPhone 17 Pro (`iPhone18,1`) and iPhone 17 (`iPhone18,3`, from PR #16) on iOS **27.0.1** (`24A446`) — same kernel and offsets as the 17 Pro Max, but no tweaks run on these phones yet |
-| 🧪 Terminus (untested) | Community profiles from Terminus pull requests, not yet run with Cyanide: iPhone 17 Pro / 17 Pro Max (`iPhone18,1` / `iPhone18,2`) on **27.2.1** (`24B156`); iPhone 16e (`iPhone17,5`), iPhone 17e (`iPhone18,5`, new kernelcache, address profile + rcfinder-drafted RemoteCall, unverified), iPhone 18 Pro Max non-US (`iPhone19,7`, same kernel as the 18 Pro), iPhone 16 Pro (`iPhone17,1`, from PR #10), iPhone 16 Pro Max (`iPhone17,2`), iPhone 16 (`iPhone17,3`) and iPhone 16 Plus (`iPhone17,4`), all with the same kernel and offsets as the 16 Pro, `iPhone19,3`, iPhone 13 Pro (`iPhone14,2`) and iPhone 13 Pro Max (`iPhone14,3`, same kernel and offsets as the 13 Pro) on **27.0.1** (`24A446`); iPhone 15 (`iPhone15,4`, from PR #51) and iPhone 15 Plus (`iPhone15,5`, same kernel and offsets), iPhone 14 Pro (`iPhone15,2`) and iPhone 14 Pro Max (`iPhone15,3`), both from PR #40 with the iPhone 15's offsets, on **27.0.1** (`24A446`); iPhone Duo (`iPhone19,4`) on `24B91034`; iPhone 15 Pro (`iPhone16,1`) on **27.0.1** (`24A446`, from PR #33); iPhone 17 (`iPhone18,3`) on **27.2.1** (`24B156`, from PR #34); iPhone Air (`iPhone18,4`) on **27.0.1** (`24A446`, from PR #48 and [terminus-iphone-air](https://github.com/Cheese333334/terminus-iphone-air)) and **27.2.1** (`24B156`, from PR #38 and Fluidity PR #4). The iPhone 14 (`iPhone14,7`), iPhone 14 Plus (`iPhone14,8`) and iPhone SE 3 (`iPhone14,6`) are on 27.0.1 (`24A446`); the first two share a kernelcache and the SE 3 has its own. The A15 iPhone 13 family now also has 27.2 (`24B119`) and 27.2.1 (`24B156`) targets: `iPhone14,2`–`14,5` share one exact kernel per build, `iPhone14,6` has its own, and `iPhone14,7`/`14,8` share another. The derived PID hashes and A15 thread fields agree between the two builds, but the kernel SHAs differ, so the builds use separate RemoteCall targets. All four A14 iPhone 12 variants (`iPhone13,1`–`iPhone13,4`) share the 24A446, 24B119 and 24B156 kernelcaches; they use the hwx-4 H18 carriers. The 24B119 targets reuse `24B156A14`. The iPhone 13 (`iPhone14,5`) shares the 13 Pro's 24A446 kernelcache, and the 13 mini (`iPhone14,4`) has its own. All `iPhone13,x`–`iPhone19,x` model/build pairs on 27.0.1, 27.2 and 27.2.1 now have exact-build target profiles and RemoteCall targets; apart from the iPhone 17 Pro Max on 27.0.1, none has been confirmed with Cyanide. The iPhone 11, 11 Pro, 11 Pro Max and SE 2 are blocked on 27.0.1 (`24A446`), because their profiles are incomplete. The beta-only 24B5089g iPhone 14 Pro Max target remains blocked. On the iPhone 12 mini, iPhone 12, iPhone 12 Pro, iPhone 12 Pro Max, iPhone 13, iPhone 13 mini, iPhone 13 Pro, 13 Pro Max, iPhone 14, iPhone 14 Plus and iPhone SE 3, the RemoteCall target is PID-hash-only (`allproc`/platform policy are zero), so tools that need the process list may not work. Reports welcome: run the Terminus Offset Probe and post it on a [device profile issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) |
-| 🧪 Terminus (in progress) | iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd generation) on iOS **27.2** (`24B119`) and **27.2.1** (`24B156`) — kernel read/write confirmed on the iPhone 11 Pro on 27.2.1 only, and the in-memory SpringBoard tweak layer does not run yet |
-| ❌ Not supported | iOS 26 and earlier, iOS **27.3** and later, and any iOS 27 device or build not listed above |
+| 🧪 Terminus (untested) | Community profiles from Terminus pull requests, not yet run with Cyanide: iPhone 17 Pro / 17 Pro Max (`iPhone18,1` / `iPhone18,2`) on **27.2.1** (`24B156`); iPhone 16e (`iPhone17,5`), iPhone 17e (`iPhone18,5`, new kernelcache, address profile + rcfinder-drafted RemoteCall, unverified), iPhone 18 Pro Max non-US (`iPhone19,7`, same kernel as the 18 Pro), iPhone 16 Pro (`iPhone17,1`, from PR #10), iPhone 16 Pro Max (`iPhone17,2`), iPhone 16 (`iPhone17,3`) and iPhone 16 Plus (`iPhone17,4`), all with the same kernel and offsets as the 16 Pro, `iPhone19,3`, iPhone 13 Pro (`iPhone14,2`) and iPhone 13 Pro Max (`iPhone14,3`, same kernel and offsets as the 13 Pro) on **27.0.1** (`24A446`); iPhone 15 (`iPhone15,4`, from PR #51) and iPhone 15 Plus (`iPhone15,5`, same kernel and offsets), iPhone 14 Pro (`iPhone15,2`) and iPhone 14 Pro Max (`iPhone15,3`), both from PR #40 with the iPhone 15's offsets, on **27.0.1** (`24A446`); iPhone Duo (`iPhone19,4`) on `24B91034`; iPhone 15 Pro (`iPhone16,1`) on **27.0.1** (`24A446`, from PR #33); iPhone 17 (`iPhone18,3`) on **27.2.1** (`24B156`, from PR #34); iPhone Air (`iPhone18,4`) on **27.0.1** (`24A446`, from PR #48 and [terminus-iphone-air](https://github.com/Cheese333334/terminus-iphone-air)) and **27.2.1** (`24B156`, from PR #38 and Fluidity PR #4). The iPhone 14 (`iPhone14,7`), iPhone 14 Plus (`iPhone14,8`) and iPhone SE 3 (`iPhone14,6`) are on 27.0.1 (`24A446`); the first two share a kernelcache and the SE 3 has its own. The A15 iPhone 13 family now also has 27.2 (`24B119`) and 27.2.1 (`24B156`) targets: `iPhone14,2`–`14,5` share one exact kernel per build, `iPhone14,6` has its own, and `iPhone14,7`/`14,8` share another. The derived PID hashes and A15 thread fields agree between the two builds, but the kernel SHAs differ, so the builds use separate RemoteCall targets. The iPhone 12 (`iPhone13,2`) and iPhone 12 Pro (`iPhone13,3`) on 27.0.1 (`24A446`) now have the A14/H13 RemoteCall target ported from PR #70; testers have run tweaks on both. The iPhone 12 mini (`iPhone13,1`) and iPhone 12 Pro Max (`iPhone13,4`) are Experimental: turn on Experimental mode to try them. The iPhone 13 (`iPhone14,5`) shares the 13 Pro's 24A446 kernelcache, and the 13 mini (`iPhone14,4`) has its own. All `iPhone14,x`–`iPhone19,x` model/build pairs on 27.0.1, 27.2 and 27.2.1 now have exact-build target profiles and RemoteCall targets; testers have confirmed tweaks on the iPhone 18 Pro and iPhone Air on 27.0.1 and the iPhone 17 on 27.2, and I have on the iPhone 17 Pro Max on 27.0.1. The beta-only 24B5089g iPhone 14 Pro Max target remains blocked. On the iPhone 13, iPhone 13 mini, iPhone 13 Pro, 13 Pro Max, iPhone 14, iPhone 14 Plus and iPhone SE 3, the RemoteCall target is PID-hash-only (`allproc`/platform policy are zero), so tools that need the process list may not work. Reports welcome: apply SBCustomizer and post the log on a [device profile issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) |
+| 🧪 Terminus (untested) | iPhone 13 to iPhone 17 models (including SE 3, 16e, 17e and Air) on iOS **27.0** (`24A437`) and its release candidate (`24A435`), and iPhone 18 Pro / 18 Pro Max on `24A437`. They use their 27.0.1 profiles, because Apple's kernel and Neural Engine driver are identical in both versions. Testers have run Cyanide on 27.0 on the iPhone 13, 17 Pro and 17 Pro Max |
+| 🧪 Terminus (beta, A13) | iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd generation) on iOS **27.2** (`24B119`) and **27.2.1** (`24B156`) — SpringBoard RemoteCall restored through upstream's 39-bit Legacy engine. Kernel read/write, target memory read/write and a Zero Wake Animation run were confirmed on the iPhone 11 Pro with 27.2.1. The other A13 models and 24B119 have not been run on a device; A13 target memory is slower than the 42-bit path |
+| 🧪 Terminus (preliminary, A13) | iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd generation) on iOS **27.0.1** (`24A446`) and iOS **27.0** (`24A437`) — newly admitted for tester validation. Apple's 27.0 and 27.0.1 A13 kernel and ANE driver are byte-identical. A tester's iPhone 11 on 27.0.1 stopped before getting kernel access ([#53](https://github.com/kolbicz/Cyanide-terminus/issues/53)); the others have not been run. Reports welcome. |
+| 🧪 Terminus (iOS betas, untested) | iPhone 11 to iPhone 18 models on a **beta** of iOS 27.0 to 27.2 (builds such as `24A5390f` or `24B5099f`): kernel access and tools that change files only, such as File Browser and System Cleanup. Exception: iPhone 16 Pro Max (`iPhone17,2`) on iOS 27.2 beta 2 (`24B5089g`) has a runtime-validated RemoteCall target and supports tweaks ([#216](https://github.com/kolbicz/Cyanide-terminus/issues/216)); other betas remain file-tools-only. Reports and logs are welcome |
+| ❌ Not supported | iOS 26 and earlier, iOS **27.3** and later including its betas, and any iOS 27 device or build not listed above |
 
-**Device not listed?** On iOS 27 each device and build needs its own offsets. See [Adding a device](CONTRIBUTING-offsets.md): you can request yours from the app's **Share Device Info** button, derive offsets from Apple's kernelcache without the device, or test unverified profiles.
+**Device not listed?** The [support matrix](SUPPORT-MATRIX.md) lists every model and build with a kernel profile and how it is admitted, including the Experimental ones. On iOS 27 each device and build needs its own offsets. See [Adding a device](CONTRIBUTING-offsets.md): you can request yours from the app's **Share Device Info** button, derive offsets from Apple's kernelcache without the device, or test unverified profiles.
 
-**Memory Integrity Enforcement (iPhone 17 / A19 and M5) blocks the DarkSword exploit, not the Terminus ANE primitive.** On iOS 27, Cyanide uses [Terminus](https://github.com/Revealer-team/Terminus) and admits only exact machine/build pairs whose kernel offsets and ANE geometry have been ported. The iPhone 17 Pro Max has now been run on-device and applies tweaks; the A13 rows (iPhone 11 / 11 Pro / SE 2) acquire kernel read/write but cannot yet apply tweaks. Unknown iOS 27 targets fail before ANE initialization.
+**Memory Integrity Enforcement (iPhone 17 / A19 and M5) blocks the DarkSword exploit, not the Terminus ANE primitive.** On iOS 27, Cyanide uses [Terminus](https://github.com/Revealer-team/Terminus) and admits only exact machine/build pairs whose kernel offsets and ANE geometry have been ported. The iPhone 17 Pro Max has now been run on-device and applies tweaks; the A13 SpringBoard Legacy RemoteCall path is enabled and the iPhone 11 Pro applied a tweak in testing. Unknown iOS 27 targets fail before ANE initialization.
 
-> **Terminus status (iOS 27 is early beta — expect breakage):** on the iPhone 17 Pro Max (27.0.1) the full chain runs end to end: it acquires kernel read/write, opens the SpringBoard channel, and applies tweaks. On the A13 rows (iPhone 11 / 11 Pro / SE 2, 27.2.1) the primitive's profile is validated and Cyanide reaches kernel read/write and opens the SpringBoard channel, but the in-memory RemoteCall arm into SpringBoard fails, so no tweak runs there yet. Frameworks were checked against both 27.0.1 (`24A446`) and 27.2.1 (`24B156`); the gap on A13 is the SpringBoard injection layer, not iOS version compatibility.
+> **Terminus status (Beta 7, iOS 27 is early beta — expect breakage):** Beta 5 moved the primitive to the newer upstream Terminus core. On the iPhone 11 Pro (27.2.1) it passes kernel read/write, the A13 Legacy RemoteCall and target-memory self-tests, and a Zero Wake Animation run; steady-state A13 calls now use the socket carrier, cutting the self-test from 132 s to 39.5 s and the Hide App Library run to 65 s without restarting SpringBoard. The same A13 path is enabled on 27.2, but other A13 models and builds have not been run on-device. A13 on 27.0.1 (`24A446`) and 27.0 (`24A437`) is preliminary and failed on a tester's iPhone 11 with 27.0.1. On the iPhone 17 Pro Max (27.0.1) the new core, live layout resolver and 42-bit Duo RemoteCall self-tests pass, including handler cleanup, and a 3,355-call tweak run completed in 23.0 s after the RemoteCall speed fix. **The iPad Air 5 (`iPad13,17`) is supported from Beta 6 on 27.0 and 27.0.1; other iPads are not.** Other device results in the table come from earlier betas unless the first row lists them. The 39-bit Legacy RemoteCall engine now backs A13 sessions; the 42-bit path still uses Cyanide's existing orchestration layer.
 
-**On iOS 17.0 – 18.7.1 or 26.0 – 26.0.1?** Stay on
-[Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2), the
-last version that supports them. Newer versions only run on iOS 27.
+**On iOS 17.0 – 18.7.1 or 26.0 – 26.0.1?** Use
+[Cyanide 1.x](https://github.com/kolbicz/Cyanide/releases/latest) instead. This
+version only runs on iOS 27.
 
 Cyanide does not jailbreak the device: tweaks are applied in memory for the
 current boot. It is tied to exact machine and build profiles, and refuses to run
@@ -26,12 +29,22 @@ on anything else.
 
 ## Tweaks
 
-Installed from the in-app Installer. Most tweaks are applied in memory for the
+Installed from the in-app Installer, except the one-shot tweaks under
+[Settings → One-Time Changes](#settings--one-time-changes). Most tweaks are applied in memory for the
 current boot, and a respring undoes them. A few write files or system settings
 that last beyond a respring or reboot: the OTA blocker, the call recording
-sound, Hide Home Bar, Passcode Style, Lock Screen Duration, Watch Pairing
-Override, Supervision and the Daemon Manager stay until you switch them off in Cyanide, and
+sound, Passcode Style, Lock Screen Duration, Parallax, AirDrop for
+Everyone, Automation Banners, Watch Pairing, Supervision and the Daemon Manager stay until you switch them off in Cyanide, and
 the Cache Cleaner deletes what you select.
+
+On iOS 27 (Terminus), **OTA Updates**, **Supervision**, **Watch Pairing Override**,
+**MobileGestalt** and **Call Recording Sound** use Terminus sandbox-extension
+tokens for `/` and `/private/var` plus APFS inode owner/mode writes, so they edit
+data-volume files rather than the sealed system volume. They are enabled in the
+UI but **not yet tested on a physical device** (see
+[FILE-BASED-TWEAKS-PLAN.md](FILE-BASED-TWEAKS-PLAN.md) for verification steps and
+remaining tools). Hide Home Bar remains off on iOS 27 for now. Block Updates
+in **OTA Updates** was tested on an iPhone 11 Pro with 27.2.1.
 
 ### Home Screen
 
@@ -39,7 +52,6 @@ the Cache Cleaner deletes what you select.
 | --- | --- |
 | **SBCustomizer** | Custom dock, grid, app placement, and page counts |
 | **Home Layout Extras** | Extra home/dock padding and per-icon scaling |
-| **Hide Home Bar** | Hide the bottom home indicator |
 
 ### SpringBoard
 
@@ -51,11 +63,13 @@ the Cache Cleaner deletes what you select.
 | **Locked App Previews** | Notification previews for apps locked with Face ID (iOS 18+) |
 | **CarPlay without Siri** | Lifts iOS 18's "To use CarPlay, enable Siri" lock-out while Siri stays off, per connection: Control Center button, Shortcuts action (for a "When CarPlay connects" automation), `cyanide://carplay` or Run |
 | **SpringBoard Tools** | Apply the dock, folder and Control Center look from Settings → Lara with the other tweaks |
-| **Lock Screen Duration** | Keep the lock screen awake longer |
 | **QuickLoader** | Executes custom .js code |
 | **Disable App Library** | Remove the App Library page |
 | **Disable Icon Fly-In** | Skip the icon spring animation |
+| **Carrier Alias** | Your own names for your carriers, on one or two lines; only the label changes |
 | **Hide New App Dots** | No blue dot next to new or updated apps |
+| **Hide Dock Background** | No glass or blur behind the Dock icons |
+| **Hide Page Dots** | No page dots on the Home Screen; the Search button stays |
 | **Zero Wake Animation** | Snap on instantly when waking |
 | **Zero Backlight Fade** | Instant lock/unlock backlight |
 | **Double-Tap to Lock** | Lock with a wallpaper double-tap |
@@ -75,7 +89,6 @@ the Cache Cleaner deletes what you select.
 | --- | --- |
 | **SnowBoard Lite** | Local SnowBoard-style icon themes |
 | **LiveWP** | Video wallpaper for Home and Lock Screen |
-| **Passcode Style** | Custom Lock Screen passcode keypad artwork |
 
 ### System
 
@@ -83,9 +96,6 @@ the Cache Cleaner deletes what you select.
 | --- | --- |
 | **Powercuff** | Underclock the CPU/GPU thermal pressure |
 | **Location Simulator** | CoreLocation static point simulation, plus a Location Services on/off switch |
-| **Watch Pairing Override** | Pair a newer watch or revive an older one |
-| **Call Recording Sound** | Silence disclosure start/stop sounds |
-| **OTA Updates** | Enable or disable over-the-air system updates |
 | **Supervision** | Mark the device as supervised (organization "Cyanide"), so supervised-only profile restrictions can be installed |
 
 ### Beta
@@ -97,14 +107,17 @@ the Cache Cleaner deletes what you select.
 
 ## Tools
 
-On iOS 27, File Browser, Wallet Card Art, Tendies and Passcode Style open files
-through hotd0g, so they need no exploit run. They reach folders under
-`/private/var/mobile` only, and root access in the File Browser is off. Only the
-File Browser has been tried on a phone so far. The other file tools are disabled
-on iOS 27 for now.
+On iOS 27, Wallet Card Art, Tendies and Passcode Style open files through
+hotd0g under `/private/var/mobile`, so they need no exploit run. The File
+Browser no longer uses hotd0g: it starts at `/` and needs Terminus kernel
+access (or this boot's cached root tokens) to lift its sandbox. Its optional
+read-only Root Access is available on supported devices. To back up app data or
+clean app caches on iOS 27, use [WQ Files](https://github.com/kolbicz/WQFiles),
+which needs no kernel access.
 
-System Info works on iOS 27 without its app sizes list. Its battery details, and
-the Reboot button, need a Run since Cyanide was last opened.
+System Info works on iOS 27 without its app sizes list. Its battery details
+need kernel access, and it asks before starting a run. The Reboot button needs a
+Run since Cyanide was last opened.
 
 ### Settings → Lara
 
@@ -129,15 +142,36 @@ his permission.
 Make home-screen icons fall with physics, steered by tilting the device. Not
 an Installer package: Activate and Deactivate on its Settings page.
 
+### Settings → One-Time Changes
+
+These write a file or setting once, so they are not in the Installer.
+
+| Tweak | What it does |
+| --- | --- |
+| **Lock Screen Duration** | Keep the lock screen awake longer |
+| **Parallax** | Stop the wallpaper and icons from moving when you tilt the phone (iOS 27) |
+| **AirDrop for Everyone** | Remove the 10-minute limit on receiving from everyone (iOS 27) |
+| **Automation Banners** | Hide Shortcuts' "Running your automation" banner |
+| **Passcode Style** | Custom Lock Screen passcode keypad artwork |
+| **OTA Updates** | Enable or disable over-the-air system updates. Where iOS 27 forces its update services on, it blocks their update checks instead |
+| **Watch Pairing** | Pair a newer watch or revive an older one |
+| **Call Recording Sound** | Silence disclosure start/stop sounds |
+| **Hide Home Bar** | Hide the bottom home indicator, until the next reboot |
+
 ### Settings → System
 
 | Tool | What it does |
 | --- | --- |
-| **Process Viewer** | Running processes, with details and actions |
+| **Process Viewer** | Userspace process snapshots, live metrics and details; Force Quit uses the kernel-backed viewer (not on iOS 27) |
 | **File Browser** | Browse the file system, with a plist editor and optional read-only root access |
 | **Daemon Manager** | Turn system daemons off or on (persists) |
 | **System Info** | Device, battery and kernel access details |
-| **Cache Cleaner** | Delete selected caches |
+| **Cache Cleaner** | Delete selected caches. On iOS 27 it is called **System Cleanup** and only deletes crash logs; use [WQ Files](https://github.com/kolbicz/WQFiles) for app caches |
+
+Process Viewer uses MetricMeasurement userspace APIs. Opening and refreshing it
+does not start Terminus or acquire kernel R/W. The timer button sets **Auto
+Refresh** to Off, 1, 2, 5 or 10 seconds; it pauses while the viewer or app is
+in the background, and captures never overlap.
 
 **Location Services** can also be switched from a Control Center control
 (iOS 18) or a Shortcuts / Action button action (iOS 17 and later).
@@ -159,8 +193,6 @@ Under **Settings → Launch Options**:
 
 | Option | |
 | --- | --- |
-| **A18 exploit path** | `pe_v3` (default), `pe_v1` (compatibility) or `pe_v2` (legacy fallback). A18/M4 only. |
-| **A18 interleaved search, memory shaping, bounded search** | Fine-tuning for the `pe_v1` path. A18/M4 only. |
 | **Auto-retry failed chain runs** | Re-run the chain automatically after a miss, up to an attempt cap. |
 | **Controlled panic on injection wedge** | Diagnostic: write the log and panic on purpose instead of waiting for a watchdog reset. |
 | **Tweak apply speed** | Compatible / Fast / Fastest. Higher settings cut the delay paid between the remote calls that apply a tweak. |
@@ -192,7 +224,7 @@ Some of its information may be outdated.
 <summary>Archived project README</summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kolbicz/cyanide/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png" alt="Cyanide" width="160">
+  <img src="https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png" alt="Cyanide" width="160">
 </p>
 
 <h1 align="center">Cyanide</h1>
@@ -262,8 +294,8 @@ SpringBoard and related daemons to break things on other releases.
 
 ### Home Screen Layout
 
-- **SBCustomizer**: dock icon count, home-screen columns/rows, and hidden icon
-  labels.
+- **SBCustomizer**: dock icon count (iPhone), home-screen columns/rows with an
+  optional separate landscape grid on iPad, and hidden icon labels.
 - **Home Layout Extras**: extra padding around the home grid and dock, plus
   per-icon scale for home and dock icons. Stacks on top of SBCustomizer.
 
@@ -287,6 +319,16 @@ Ported from [`kolbicz/DarkSword-Tweaks`](https://github.com/kolbicz/DarkSword-Tw
 
 - **Disable OTA Updates**: toggles the launchd OTA `disabled.plist` to block or
   unblock update prompts. Persists across reboots.
+- **Block Updates** (iOS 27, where the update services can't be turned off):
+  gives them an invalid update address and audience. Works after a restart and
+  can also stop other Apple downloads. **Allow Updates Again** undoes it.
+- **Remove Update Notice**: clears the Settings icon's update badge and any
+  "update available" follow-ups still pending for Settings. The badge comes
+  from SpringBoard's update-badge preference and the follow-ups live behind
+  CoreFollowUp, so the clear runs inside SpringBoard (which holds the needed
+  entitlement) and requires kernel access. It removes the notice, not the
+  Software Update row itself. The button is only offered while Block Updates
+  is on; the action refuses to run if the block is not fully in place.
 - **Supervision** (Settings → Supervision): Activate / Deactivate set the
   `IsSupervised` flag in the configuration profiles'
   `CloudConfigurationDetails.plist`, with "Cyanide" as the organization. No
@@ -390,7 +432,11 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
 
 - [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide is built on.
 - [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team: the iOS 27 kernel read/write primitive, KASLR resolver and RemoteCall code Cyanide uses on iOS 27 (GPL-3.0). See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for everyone involved.
+- [FilzaJailed27](https://github.com/34306/FilzaJailed27) by [Huy Nguyen](https://github.com/34306) (`@Little_34306`): the sandbox token method Cyanide's root file access on iOS 27 is based on. See the [FilzaJailed27 credits](https://github.com/34306/FilzaJailed27#credit) for the full list.
 - [hotd0g](https://github.com/lostfnm/hotd0g) by Simon Münch (`lostfnm`): file access on iOS 27 without the exploit, taken from [WQ Files](https://github.com/kolbicz/WQFiles) (GPL-3.0-or-later).
+- [Stasis](https://github.com/forcequitOS/Stasis) by `forcequitOS` (MIT, © 2025 Taj • forcequitOS), based on OTADisabler by `ichitaso`: the settings Block Updates uses on iOS 27.
+- [Facet](https://github.com/huami1314/Facet) by `huamidev`, which credits [Nugget](https://github.com/leminlimez/Nugget) by `leminlimez`: the setting names for Parallax and AirDrop for Everyone.
+- [SysMetricMeasurement](https://github.com/abooodix0/SysMetricMeasurement) by `abooodix0`: the research behind the Process Viewer, which reads processes without kernel access.
 - [`wh1te4ever`](https://github.com/wh1te4ever): [`kfun` / `darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun) — the RemoteCall implementation that lets a sideloaded app apply tweaks inside SpringBoard. Cyanide is a fork of this project.
 - [`rooootdev`](https://github.com/rooootdev): working kexploit behavior used to stabilize this fork, and [lara](https://github.com/rooootdev/lara), whose ideas App Decrypt, SpringBoard Tools and Font Overwrite are ported from (with permission).
 - [`neonmodder123`](https://github.com/neonmodder123): Web Respring method.

@@ -68,6 +68,10 @@ int main(void)
                           @"arbitrary labels must remain refused");
         require_condition(daemon_catalog_legacy_recovery_group(@{ legacy: @NO }) == nil,
                           @"already enabled legacy entries need no recovery row");
+        // iOS 27 ships syslogd disabled: recovery only, no switch of its own.
+        require_condition(!daemon_catalog_change_is_allowed(@"com.apple.syslogd", YES) &&
+                          daemon_catalog_change_is_allowed(@"com.apple.syslogd", NO),
+                          @"syslogd must be recovery-only");
         puts("daemon legacy recovery: PASS");
     }
     return 0;

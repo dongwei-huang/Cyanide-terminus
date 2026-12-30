@@ -8,6 +8,7 @@
 #import "QueueReviewViewController.h"
 #import "../SettingsViewController.h"
 #import "../LogTextView.h"
+#import "../LogViewController.h"
 #import "../TaskRop/RemoteCall.h"
 #import <sys/utsname.h>
 
@@ -21,6 +22,7 @@
 @property (nonatomic, strong) NSLayoutConstraint *retryButtonWidth;
 @property (nonatomic, assign) BOOL completed;
 @property (nonatomic, assign) BOOL needsRestart;
+@property (nonatomic, assign) BOOL needsReopen;
 @property (nonatomic, assign) BOOL didPromptForHideHomeBarRespring;
 @end
 
@@ -154,6 +156,13 @@
                                                object:nil];
 }
 
+- (void)viewWillLayoutSubviews
+{
+    [super viewWillLayoutSubviews];
+    // The color of the blurred footer over this screen's background.
+    log_use_dark_sheet(self, [UIColor colorWithRed:0.14 green:0.145 blue:0.157 alpha:1.0]);
+}
+
 - (void)dealloc
 {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
@@ -196,10 +205,13 @@
         [message isEqualToString:kSettingsRunKRWFailedMessage] &&
         !remote_call_init_wedged();
     // Running again can't work until the device was restarted.
-    self.needsRestart = !success && [message isEqualToString:kSettingsRunNeedsRestartMessage];
-    [self.retryButton setTitle:self.needsRestart ? @"Restart…" : @"Run Again"
+    self.needsRestart = !success &&
+        ([message isEqualToString:kSettingsRunNeedsRestartMessage] ||
+         [message isEqualToString:kSettingsRunKASLRFailedMessage]);
+    self.needsReopen = !success && [message isEqualToString:kSettingsRunNeedsReopenMessage];
+    [self.retryButton setTitle:self.needsRestart ? @"Restart…" : self.needsReopen ? @"Close…" : @"Run Again"
                       forState:UIControlStateNormal];
-    BOOL showButton = canRetry || self.needsRestart;
+    BOOL showButton = canRetry || self.needsRestart || self.needsReopen;
     self.retryButton.hidden = !showButton;
     self.retryButtonWidth.constant = showButton ? 90.0 : 0.0;
     if (success &&
@@ -215,7 +227,7 @@
 {
     UIAlertController *alert = [UIAlertController
         alertControllerWithTitle:@"Restart Needed"
-                         message:@"An earlier run didn't finish cleanly, so Cyanide can't run again until the device restarts.\n\n"
+                         message:@"Cyanide can't run again until the device restarts.\n\n"
                                  @"By hand: Settings → General → Shut Down, then turn the device on again.\n\n"
                                  @"With one tap: make a shortcut named “Restart Device” with the Shut Down action set to Restart. "
                                  @"Run Shortcut then starts it from here."
@@ -232,8 +244,30 @@
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+- (void)showCloseOption
+{
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Close Cyanide?"
+                         message:@"To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Close Cyanide" style:UIAlertActionStyleDefault
+                                            handler:^(UIAlertAction *action) {
+        // Off the main thread and with the usual cleanup, like SIGTERM.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            settings_best_effort_termination_cleanup("closed to run again");
+            _Exit(0);
+        });
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)didTapRetry
 {
+    if (self.needsReopen) {
+        [self showCloseOption];
+        return;
+    }
     if (self.needsRestart) {
         [self showRestartOptions];
         return;
@@ -306,6 +340,7 @@
         : presenter.navigationController;
     [self dismissViewControllerAnimated:YES completion:^{
         if (!nav) return;
+        if (self.keepsQueueOpen && [PackageQueue sharedQueue].pendingCount > 0) return;
         NSMutableArray<__kindof UIViewController *> *stack = [nav.viewControllers mutableCopy];
         NSInteger removed = 0;
         for (NSInteger i = (NSInteger)stack.count - 1; i >= 0; i--) {

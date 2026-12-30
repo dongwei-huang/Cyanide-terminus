@@ -28,7 +28,7 @@
     "write_exact6_template",
     "zero_h18_template"
   ],
-  "remotecall": "KRWDuoRemoteCallTarget24A446Phone12 (shared with iPhone13,2; PID-hash-only)",
+  "remotecall": "KRWDuoRemoteCallTarget24A446H13Phone13_3 (shared with iPhone13,2; PID-hash-only)",
   "runtime_validated": false,
   "kernel_sha256": "76e0da7892f11a1ff7265cf217306c1211434682a2f398f6bfd7a042d7611fd4"
 }

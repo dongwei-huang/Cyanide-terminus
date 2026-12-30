@@ -3,7 +3,10 @@
 //  Cyanide
 //
 
+#include <stdatomic.h>
+#import "utils/legacy_release.h"
 #import "SettingsViewController.h"
+#import "ProcessTelemetryViewController.h"
 #import "ios27_availability.h"
 #import "MobileGestaltViewController.h"
 #import "TendiesViewController.h"
@@ -20,11 +23,13 @@
 #import <sys/xattr.h>
 #import "AppDelegate.h"   // round 31: cyanide_launch_trace
 #import "VPhoneDebug.h"
-#import "kexploit/kexploit_opa334.h"
+#import "kexploit/kernel_session.h"
 #import "kexploit/offsets.h"
 #import "kexploit/terminus_backend.h"
+#import "kexploit/terminus_sbx.h"
+#import "utils/sandbox.h"
 #import "kexploit/terminus_duo_selftest.h"
-#import "kexploit/terminus_prober.h"
+#import "kexploit/terminus_a13_legacy.h"
 #import "kexploit/krw.h"
 #import "tweaks/sbcustomizer.h"
 #import "tweaks/location_services.h"
@@ -49,12 +54,18 @@
 #import "tweaks/snowboardlite.h"
 #import "tweaks/passcode_theme.h"
 #import "utils/file_access.h"
+#import "tweaks/file_protection.h"
+#import "tweaks/lock_duration.h"
+#import "tweaks/preference_switches.h"
+#import "utils/battery_log.h"
 #import "tweaks/livewp.h"
 #import "tweaks/gravitylite.h"
 #import "tweaks/appswitchergrid.h"
 #import "tweaks/floatingdock.h"
 #import "tweaks/locked_previews.h"
 #import "tweaks/switcher_autoclose.h"
+#import "tweaks/carrier_alias.h"
+#import "CarrierAliasViewController.h"
 #import "AppPickerViewController.h"
 #import "tweaks/hide_home_bar.h"
 #import "tweaks/QuickLoader.h"
@@ -98,6 +109,8 @@ extern kern_return_t mach_vm_deallocate(task_t task, mach_vm_address_t addr, mac
 #import "Localization/CyanideLanguage.h"
 #import "LanguageViewController.h"
 #import "UpdateChecker.h"
+#import "tweaks/update_blocker.h"
+#import "tweaks/update_notice_remote.h"
 #import "SBLArchiveExtractor.h"
 #import "NiceBarSettingsSupport.h"
 #import <WebKit/WebKit.h>
@@ -447,19 +460,17 @@ static const NSInteger kDSRespringBadgeTag = 0x5245;   // the logo + label shown
 
 @end
 
-NSString * const kSettingsA18ExploitPath   = @"A18ExploitPath";
-NSString * const kSettingsA18Interleave = @"A18Interleave";
-NSString * const kSettingsA18MemoryShaping = @"A18MemoryShaping";
-NSString * const kSettingsA18BoundedSearch = @"A18BoundedSearch";
 NSString * const kSettingsRemoteSettleMode  = @"RemoteSettleMode";
 NSString * const kSettingsAutoRunKexploit    = @"AutoRunKexploit";
-NSString * const kSettingsRunPatchSandboxExt = @"RunPatchSandboxExt";
 NSString * const kSettingsKeepAlive          = @"KeepAlive";
 
 NSString * const kSettingsSBCEnabled    = @"SBCEnabled";
 NSString * const kSettingsSBCDockIcons  = @"SBCDockIcons";
 NSString * const kSettingsSBCCols       = @"SBCCols";
 NSString * const kSettingsSBCRows       = @"SBCRows";
+NSString * const kSettingsSBCLandscapeEnabled = @"SBCLandscapeEnabled";
+NSString * const kSettingsSBCLandscapeCols = @"SBCLandscapeCols";
+NSString * const kSettingsSBCLandscapeRows = @"SBCLandscapeRows";
 NSString * const kSettingsSBCHideLabels = @"SBCHideLabels";
 NSString * const kSettingsSBCDockLabels = @"SBCDockLabels";
 NSString * const kSettingsSBCArrangePages = @"SBCArrangePages";
@@ -475,11 +486,15 @@ NSString * const kSettingsPowercuffLevel   = @"PowercuffLevel";
 // Turning Powercuff off sends "off" while this is set: thermalmonitord keeps
 // a simulated level until it restarts.
 static NSString * const kSettingsPowercuffAppliedLevel = @"PowercuffAppliedLevel";
+// Boot that level belongs to: thermalmonitord starts without one.
+static NSString * const kSettingsPowercuffAppliedBoot = @"PowercuffAppliedBootSession";
 static NSString * const kSettingsPowercuffNominalNoticeShown = @"cyanide.powercuff.nominalDefaultNoticeShown.v1";
 
 NSString * const kSettingsDSDisableAppLibrary = @"DSDisableAppLibrary";
 NSString * const kSettingsDSDisableIconFlyIn  = @"DSDisableIconFlyIn";
 NSString * const kSettingsDSHideNewAppDots    = @"DSHideNewAppDots";
+NSString * const kSettingsDSHideDockBackground = @"DSHideDockBackground";
+NSString * const kSettingsDSHidePageDots = @"DSHidePageDots";
 NSString * const kSettingsDSZeroWakeAnimation = @"DSZeroWakeAnimation";
 NSString * const kSettingsDSZeroBacklightFade = @"DSZeroBacklightFade";
 NSString * const kSettingsDSDoubleTapToLock   = @"DSDoubleTapToLock";
@@ -614,6 +629,8 @@ NSString * const kSettingsAppSwitcherGridEnabled = @"AppSwitcherGridEnabled";
 NSString * const kSettingsFloatingDockEnabled = @"FloatingDockEnabled";
 NSString * const kSettingsLockedPreviewsEnabled = @"LockedPreviewsEnabled";
 NSString * const kSettingsSwitcherAutoCloseEnabled = @"SwitcherAutoCloseEnabled";
+NSString * const kSettingsCarrierAliasEnabled = @"CarrierAliasEnabled";
+NSString * const kSettingsCarrierAliasRules = @"CarrierAliasRules";
 NSString * const kSettingsSwitcherAutoCloseBundles = @"SwitcherAutoCloseBundles";
 NSString * const kSettingsInstallRightAway = @"InstallRightAway";
 NSString * const kSettingsFastLockXLiteEnabled = @"FastLockXLiteEnabled";
@@ -626,8 +643,29 @@ static NSString * const kSettingsFastLockXLiteRetryInterval = @"FastLockXLiteRet
 // so the two can never drift apart.
 NSString * const kSettingsRunKRWFailedMessage =
     @"Failed: kernel primitives were not acquired. Please try running chain again.";
+static NSString *settings_springboard_unsupported_message(void)
+{
+    if (terminus_backend_file_tools_only())
+        return @"Tweaks don't work on iOS betas yet. File Browser, System Cleanup and other tools that change files do. Nothing was changed.";
+    return @"This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.";
+}
+// Duo's general SpringBoard session is not supported on A13. Beta 5 has its own
+// 39-bit Legacy session for supported A13 builds, so only block when neither
+// path is available.
+static BOOL settings_springboard_session_blocked(void)
+{
+    if (!file_access_applies()) return NO;
+    if (terminus_backend_springboard_session_supported()) return NO;
+    return !TerminusA13LegacyDevice();
+}
 NSString * const kSettingsRunNeedsRestartMessage =
     @"Restart your device, then run again.";
+// KASLR's freed-page scan found no usable kernel stack frames. Retrying in the
+// same boot repeats the failure; the next attempt needs a fresh boot.
+NSString * const kSettingsRunKASLRFailedMessage =
+    @"KASLR recovery failed. Restart your device, then run Terminus again.";
+NSString * const kSettingsRunNeedsReopenMessage =
+    @"Close Cyanide and open it again, then run again.";
 
 // Auto-retry: when On, a chain run that fails to acquire KRW re-enters itself
 // instead of reporting failure, up to the attempt cap. Each attempt is an
@@ -695,9 +733,7 @@ static BOOL settings_screen_awake_cached(void);
 static BOOL settings_screen_locked_cached(void);
 static void settings_restart_gravity_motion_if_active(const char *reason);
 
-extern int  escape_sbx_demo2(void);
-extern int  escape_sbx_demo2_in_session(void);
-extern int  escape_sbx_demo3(void);
+extern int  session_file_access_in_session(void);
 
 static BOOL g_kexploit_done = NO;
 static volatile int g_settings_actions_running = 0;
@@ -1003,6 +1039,15 @@ static bool settings_stop_autoclose_registered(BOOL springboardWillDie)
     return autoclose_stop_in_session();
 }
 
+static bool settings_stop_carrieralias_registered(BOOL springboardWillDie)
+{
+    if (springboardWillDie) {
+        carrieralias_forget_remote_state();
+        return false;
+    }
+    return carrieralias_stop_in_session();
+}
+
 // Bundle IDs from the setting: separated by commas, spaces or new lines.
 static NSArray<NSString *> *settings_autoclose_bundles(NSUserDefaults *d)
 {
@@ -1135,12 +1180,17 @@ static void settings_each_springboard_cleanup_entry(void (^block)(const Settings
         { kSettingsLockedPreviewsEnabled, "Locked App Previews", NULL, settings_stop_lockedpreviews_registered, lockedpreviews_forget_remote_state, NULL, NO, NO },
         // BOTH NO: an observer that lives in SpringBoard on its own.
         { kSettingsSwitcherAutoCloseEnabled, "Auto-Close Switcher Cards", NULL, settings_stop_autoclose_registered, autoclose_forget_remote_state, NULL, NO, NO },
+        // BOTH NO: name rules that live in SpringBoard on their own.
+        { kSettingsCarrierAliasEnabled, "Carrier Alias", NULL, settings_stop_carrieralias_registered, carrieralias_forget_remote_state, NULL, NO, NO },
         { kSettingsGravityLiteEnabled, "Gravity Lite", settings_request_gravitylite_stop, settings_stop_gravitylite_registered, gravitylite_forget_remote_state, NULL, YES, YES },
         { kSettingsThemerEnabled, "Themer", settings_request_themer_stop, settings_stop_themer_registered, themer_forget_remote_state, settings_themer_running, YES, YES },
         { kSettingsSnowBoardLiteEnabled, "SnowBoard Lite", NULL, settings_stop_themer_registered, themer_forget_remote_state, NULL, YES, YES },
         { kSettingsLiveWPEnabled, "LiveWP", settings_request_livewp_stop, settings_stop_livewp_registered, livewp_forget_remote_state, settings_livewp_running, YES, YES },
         { kSettingsStageStripEnabled, "Stage Strip", settings_request_stagestrip_stop, settings_stop_stagestrip_registered, stagestrip_forget_remote_state, settings_stagestrip_running, YES, YES },
-        { kSettingsFastLockXLiteEnabled, "FastLockX Lite", NULL, settings_stop_fastlockx_lite_registered, fastlockx_lite_forget_remote_state, NULL, NO, YES },
+        // BOTH NO: installs SpringBoard-side timers and lock/unlock notification
+        // observers that pause/resume on their own without pinning the
+        // RemoteCall session open. Manual Disable and Clean Up still remove them.
+        { kSettingsFastLockXLiteEnabled, "FastLockX Lite", NULL, settings_stop_fastlockx_lite_registered, fastlockx_lite_forget_remote_state, NULL, NO, NO },
         { kSettingsQuickLoaderEnabled, "QuickLoader", NULL, settings_stop_quickloader_registered, NULL, NULL, YES, YES },
         { kSettingsRepoTweaksEnabled, "RepoTweaks", NULL, settings_stop_repotweaks_registered, NULL, NULL, YES, YES },
         { nil, "Kill All Apps", NULL, NULL, killallapps_forget_remote_state, NULL, NO, NO },
@@ -1286,6 +1336,13 @@ static int g_springboard_frontmost_notify_token = NOTIFY_TOKEN_INVALID;
 static const NSInteger kSBCDefaultDockIcons = 4;
 static const NSInteger kSBCDefaultCols = 4;
 static const NSInteger kSBCDefaultRows = 6;
+// Off: the portrait grid turned around. Only an iPad's Home Screen rotates.
+static const NSInteger kSBCDefaultLandscapeCols = 6;
+static const NSInteger kSBCDefaultLandscapeRows = 5;
+static BOOL settings_home_screen_rotates(void)
+{
+    return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
+}
 static const BOOL kSBCDefaultHideLabels = NO;
 // Stock iOS draws no dock labels, so off matches the system.
 static const BOOL kSBCDefaultDockLabels = NO;
@@ -1294,7 +1351,6 @@ static const NSInteger kSBCDefaultFirstPageIcons = 20;
 static const NSInteger kSBCDefaultOtherPageIcons = 25;
 static const BOOL kSBCDefaultAutoDockApp = YES;
 static NSString * const kSBCDefaultDockAppBundleID = @"com.fouadraheb.watusi";
-static NSString * const kSBCLegacyDockAppBundleID = @"net.whatsapp.WhatsApp";
 // Conservative seed values for the NanoRegistry editor. These represent the
 // current "newer watch" baseline without changing the legacy-watch gates.
 static const NSInteger kNanoDefaultMaxPairing       = 25;
@@ -1338,7 +1394,7 @@ static const useconds_t kAxonLiteLiveIntervalUS = 500000;
 static const useconds_t kAxonLiteLiveBackgroundIntervalUS = 1500000;
 static const NSUInteger kAxonLiteLiveMaxTicks = 43200;
 // The SpringBoard EXC_GUARD hijack only traps when an injected thread runs, so a
-// loaded system (cold boot, or right after a heavy pe_v2 stage) can miss a tight
+// loaded system (cold boot or other heavy work) can miss a tight
 // window. Use a roomier first timeout and retry once with a longer one before
 // failing the whole Run. Traps fire in <100 ms when healthy, so the higher
 // ceilings only cost time in the rare loaded case.
@@ -1476,9 +1532,12 @@ static NSSet<NSString *> *settings_springboard_oneshot_keys(void)
             kSettingsFloatingDockEnabled,
             kSettingsLockedPreviewsEnabled,
             kSettingsSwitcherAutoCloseEnabled,
+            kSettingsCarrierAliasEnabled,
             kSettingsDSDisableAppLibrary,
             kSettingsDSDisableIconFlyIn,
             kSettingsDSHideNewAppDots,
+            kSettingsDSHideDockBackground,
+            kSettingsDSHidePageDots,
             kSettingsDSZeroWakeAnimation,
             kSettingsDSZeroBacklightFade,
             kSettingsDSDoubleTapToLock,
@@ -1768,6 +1827,8 @@ static NSArray<NSString *> *settings_rc_backed_tweak_keys(void)
             kSettingsDSDisableAppLibrary,
             kSettingsDSDisableIconFlyIn,
             kSettingsDSHideNewAppDots,
+            kSettingsDSHideDockBackground,
+            kSettingsDSHidePageDots,
             kSettingsDSZeroWakeAnimation,
             kSettingsDSZeroBacklightFade,
             kSettingsDSDoubleTapToLock,
@@ -2124,7 +2185,7 @@ static void settings_krw_follow_screen_transition(void)
     } else if (prev == 0) {
         // Screen awake after a sleep we saw. (A no-op today; the next kernel
         // access re-makes the fds. Skipped on first observation.)
-        settings_reattach_krw_for_foreground();
+
     }
 }
 
@@ -2479,7 +2540,7 @@ static void settings_install_screen_awake_observers(void)
             (void)note;
             // Re-make the KRW fds from launchd if we detached them on background,
             // before anything tries to use the primitive again.
-            settings_reattach_krw_for_foreground();
+
             (void)settings_refresh_screen_awake_state("app became active");
             settings_apply_statbar_once_async("app became active");
             settings_schedule_themer_quiet_repair_burst("app became active");
@@ -2993,17 +3054,23 @@ static NSComparisonResult settings_compare_system_version(NSString *target)
 
 BOOL settings_device_supported(void)
 {
-#if CYANIDE_VPHONE_DEBUG
-    return YES;
-#endif
-
     // Served by the Terminus ANE backend: a profile proves the exact
     // machine/build, and the backend checks its own offset table.
+    // os_version_gate.h blocks every version but iOS 27.0 to 27.2.1 first.
     if (terminus_backend_target_supported()) return YES;
 
     // This version of Cyanide runs on iOS 27.0 to 27.2.1 only. The DarkSword
     // code for iOS 17 to 26 is still in the tree, but nothing reaches it.
     return NO;
+}
+
+NSString *settings_ios_beta_notice(void)
+{
+    if (!terminus_backend_file_tools_only()) return nil;
+    return @"This iPhone runs a beta of iOS 27. Cyanide hasn't been tested on it, and a run can restart the phone.\n\n"
+            "Kernel access and tools that change files are available, such as File Browser and System Cleanup. "
+            "Tweaks don't work on betas yet.\n\n"
+            "Whether it works or not, please send the log.";
 }
 
 // iOS 27 support grows one device/build profile at a time, so an unsupported
@@ -3014,12 +3081,35 @@ BOOL settings_unsupported_may_change(void)
            settings_compare_system_version(@"27.2.1") != NSOrderedDescending;
 }
 
+BOOL settings_legacy_release_supported(void)
+{
+    char machine[64] = {0};
+    size_t machineSize = sizeof(machine) - 1;
+    if (sysctlbyname("hw.machine", machine, &machineSize, NULL, 0) != 0) return NO;
+    return CyanideLegacyReleaseSupports(UIDevice.currentDevice.systemVersion.UTF8String, machine);
+}
+
 NSString *settings_unsupported_message(void)
 {
     NSString *version = UIDevice.currentDevice.systemVersion ?: @"unknown";
-#if CYANIDE_VPHONE_DEBUG
-    return [NSString stringWithFormat:@"VPhone debug build is bypassing Cyanide's iOS version gate on iOS %@.", version];
-#endif
+    const char *experimental = terminus_backend_experimental_identifier();
+    if (experimental && experimental[0]) {
+        const char *source = terminus_backend_experimental_imported()
+            ? "a kernel profile for it from the ios-offsets-db project"
+            : "an untested kernel profile for it";
+        return [NSString stringWithFormat:
+            @"Not tested yet on this device and build (%s).\n\n"
+             "Cyanide has %s, so Experimental mode can try. It may fail or "
+             "restart the phone; please send the log either way.",
+            experimental, source];
+    }
+    if (settings_compare_system_version(@"27.3") != NSOrderedAscending) {
+        return [NSString stringWithFormat:
+            @"Not supported on iOS %@.\n\nApple fixed the Apple Neural "
+             "Engine flaw Cyanide relies on in iOS 27.3, so it only works up "
+             "to 27.2.1.",
+            version];
+    }
     if (settings_unsupported_may_change()) {
         // Issue #5: say exactly what was detected and why, so people on an
         // unlisted model (e.g. iPhone 18 Pro Max) know it is expected.
@@ -3035,6 +3125,12 @@ NSString *settings_unsupported_message(void)
              "has kernel offsets for. This one isn't included yet.\n\n"
              "The supported list is at github.com/kolbicz/Cyanide-terminus.",
             machine, version, build];
+    }
+    if (settings_legacy_release_supported()) {
+        return [NSString stringWithFormat:
+            @"This is Cyanide Terminus. It only runs on iOS 27.0 to 27.2.1.\n\n"
+             "Your device has iOS %@. Please use Cyanide 1.x instead: "
+             "github.com/kolbicz/Cyanide", version];
     }
     return [NSString stringWithFormat:
         @"Not supported on iOS %@.\n\nThis version of Cyanide needs iOS or iPadOS 27.0 to 27.2.1.", version];
@@ -3247,7 +3343,7 @@ static void settings_destroy_springboard_remote_call_locked_internal_ex(const ch
 // restart. Returns YES when kernel access was recovered.
 static BOOL settings_handle_stale_krw(const char *why)
 {
-    BOOL recovered = kexploit_opa334_recover_only() == 0;
+    BOOL recovered = kernel_session_recover() == 0;
     @synchronized (settings_rc_lock()) {
         settings_request_all_live_loops_stop(why);
         if (recovered && g_springboard_rc_ready) {
@@ -3286,7 +3382,7 @@ static BOOL settings_ensure_kexploit(void)
     }
 
     if (g_kexploit_done) {
-        if (kexploit_krw_ready()) {
+        if (kernel_session_ready()) {
             log_user("[KRW] Reusing the live app KRW session; no exploit rerun needed.\n");
             return YES;
         }
@@ -3298,10 +3394,10 @@ static BOOL settings_ensure_kexploit(void)
     // Outside a run (the session log is in its slow tail mode) this is still
     // the window where a panic can take the last lines: sync fast for it.
     BOOL logSwitched = log_session_critical_begin();
-    int res = kexploit_opa334();
+    int res = kernel_session_start();
     log_session_critical_end(logSwitched);
     if (res != 0) {
-        printf("[SETTINGS] kexploit_opa334 failed: %d\n", res);
+        printf("[SETTINGS] kernel_session_start failed: %d\n", res);
         return NO;
     }
     g_kexploit_done = YES;
@@ -3317,7 +3413,7 @@ static BOOL settings_ensure_kexploit(void)
 // so cellForRowAtIndexPath can ask on every reload.
 static BOOL settings_krw_available_without_exploit(void)
 {
-    if (g_kexploit_done && kexploit_krw_session_active()) return YES;
+    if (g_kexploit_done && kernel_session_active()) return YES;
     return krw_persistence_has_saved_recovery();
 }
 
@@ -3341,14 +3437,14 @@ static BOOL settings_ensure_kexploit_for_read(void)
     }
 
     if (g_kexploit_done) {
-        if (kexploit_krw_ready()) return YES;
+        if (kernel_session_ready()) return YES;
         printf("[SETTINGS] cached KRW is stale; read-only action will not re-exploit\n");
         if (settings_handle_stale_krw("stale KRW (read)")) return YES;
         return NO;   // the parked recovery was just tried
     }
 
     cyanide_launch_trace("recover_only: entry");
-    int recoverRC = kexploit_opa334_recover_only();
+    int recoverRC = kernel_session_recover();
     cyanide_launch_trace(recoverRC == 0 ? "recover_only: exit ok"
                                         : "recover_only: exit none");
     if (recoverRC != 0) {
@@ -3398,7 +3494,9 @@ BOOL settings_device_is_a18_family(void)
 static BOOL settings_nano_load_override_enabled(void)
 {
     if (!settings_device_supported()) return NO;
-    return krw_persistence_launchd_holds_krw() || krw_persistence_has_saved_recovery();
+    // On iOS 27 tapping Load asks for a Terminus run when no session is live.
+    if (file_access_applies()) return YES;
+    return krw_persistence_helper_available() || krw_persistence_has_saved_recovery();
 }
 
 static BOOL settings_ensure_kexploit_recovery_only(void)
@@ -3410,7 +3508,7 @@ static BOOL settings_ensure_kexploit_recovery_only(void)
     }
 
     if (g_kexploit_done) {
-        if (kexploit_krw_ready() && krw_persistence_launchd_holds_krw()) {
+        if (kernel_session_ready() && krw_persistence_helper_available()) {
             log_user("[KRW] Reusing parked/recovered KRW for NanoRegistry load.\n");
             return YES;
         }
@@ -3437,12 +3535,18 @@ static BOOL settings_ensure_kexploit_recovery_only(void)
 
 static NSString * const kSettingsVerboseLoggingEnabled;
 
+static void settings_terminus_live_pump_watch_start(void);
+
 static BOOL settings_ensure_springboard_remote_call_locked(void)
 {
     r_settle_set_mode((int)[[NSUserDefaults standardUserDefaults] integerForKey:kSettingsRemoteSettleMode]);
     if (g_springboard_rc_ready) {
         printf("[SETTINGS] reusing SpringBoard RemoteCall session\n");
         return YES;
+    }
+    if (settings_springboard_session_blocked()) {
+        log_user("[SESSION] %s\n", settings_springboard_unsupported_message().UTF8String);
+        return NO;
     }
 
     // Round 35: a FRESH hijack must wait out the activation settle window. Arming
@@ -3536,6 +3640,7 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
             settings_notify_remote_call_state_changed();
             log_user("[SESSION] Duo SpringBoard session opened (pid=%d)\n",
                      remote_call_current_pid());
+            settings_terminus_live_pump_watch_start();
             return YES;
         }
         log_user("[SESSION] Duo SpringBoard session failed: %s\n",
@@ -3636,6 +3741,12 @@ static void pm_teardown_fastkill_session_for_terminate(const char *reason);
 
 static BOOL settings_prepare_for_restart_sync(BOOL reboot)
 {
+    // iOS 27: closing the SpringBoard session takes 5 to 8 s. A restart asked
+    // for through it comes before that, ends Cyanide with the kernel's socket
+    // queue still changed, and the kernel panics (sbflush). So clean up first
+    // and respring with the overlay; a reboot gets a longer delay.
+    const BOOL terminus = terminus_backend_target_supported();
+    const double rebootDelay = terminus ? 15.0 : kRebootDelay;
     const char *tag = reboot ? "[REBOOT]" : "[RESPRING]";
     uint64_t respringGeneration = reboot ? 0 : settings_arm_respring_generation();
     log_user("%s Stopping live sessions before %s.\n", tag, reboot ? "reboot" : "respring");
@@ -3651,7 +3762,8 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
     // A direct relaunch needs a SpringBoard session; open one if kernel
     // access is live or parked (never a full exploit run for this).
     if (!g_springboard_rc_ready) settings_restart_step(0.2f, @"Getting kernel ready", 0.5);
-    BOOL kernelReady = g_springboard_rc_ready || settings_ensure_kexploit_for_read();
+    BOOL kernelReady = g_springboard_rc_ready ||
+        ((reboot || !terminus) && settings_ensure_kexploit_for_read());
     if (kernelReady && !g_springboard_rc_ready) {
         // The activation settle window before SpringBoard can be opened is
         // the longest wait: fill the bar over it, as Location Services does.
@@ -3679,7 +3791,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
                 // time is no reason to refuse; it is logged.
                 if (!loopsStopped)
                     log_user("[REBOOT] A live tweak loop didn't stop in time; rebooting anyway.\n");
-                ASRemovalResult sched = reboot_schedule_in_session(kRebootDelay);
+                ASRemovalResult sched = reboot_schedule_in_session(rebootDelay);
                 if (sched != ASRemovalNotScheduled) {
                     rebootScheduled = YES;
                     scheduledNs = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
@@ -3688,7 +3800,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
                 }
             } else if (!loopsStopped) {
                 log_user("[RESPRING] A live tweak loop didn't stop in time; using the fallback respring.\n");
-            } else {
+            } else if (!terminus) {
                 ASRemovalResult sched = respring_schedule_in_session(kRespringDelay);
                 if (sched != ASRemovalNotScheduled) {
                     g_respring_scheduled = 1;
@@ -3713,8 +3825,8 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
     // from, so deinit must not strand a hijacked thread.
     pm_teardown_fastkill_session_for_terminate("pre-respring cleanup");
 
-    if (g_kexploit_done) {
-        bool parked = kexploit_terminal_cleanup();
+    if (g_kexploit_done || terminus_backend_is_active()) {
+        bool parked = kernel_session_shutdown();
         printf("[SETTINGS] pre-respring terminal KRW cleanup parked=%d\n", parked);
         g_kexploit_done = NO;
         g_springboard_rc_ready = 0;
@@ -3727,7 +3839,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
         if (rebootScheduled) {
             double elapsed = (double)(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - scheduledNs) / 1e9;
             log_user("[REBOOT] Cleanup complete after %.2fs; the device reboots %.1fs after the request.\n",
-                     elapsed, kRebootDelay);
+                     elapsed, rebootDelay);
         } else {
             log_user("[REBOOT] Could not ask the system to reboot: %s\n",
                      kernelReady ? "SpringBoard did not accept the request."
@@ -3813,8 +3925,8 @@ static void settings_terminal_kexploit_cleanup_sync_internal(const char *reason)
             // SpringBoard dies (SIGBUS at 0x401) once our ports are gone
             // (SpringBoard-2026-12-10-215453/-220030, -2026-12-11-074238).
             // Same forced reattach as the fastkill teardown below.
-            if (!kexploit_krw_ready()) {
-                BOOL reattached = kexploit_krw_force_reattach_for_teardown();
+            if (!kernel_session_ready()) {
+                BOOL reattached = kernel_session_ready_for_teardown();
                 printf("[SETTINGS] terminal cleanup: KRW idle-detached with the SpringBoard channel open — "
                        "forced reattach %s\n", reattached ? "OK" : "FAILED");
             }
@@ -3856,11 +3968,11 @@ static void settings_terminal_kexploit_cleanup_sync_internal(const char *reason)
     // Background/idle detach only parks the KRW sockets; it never touches this
     // session, so app termination is the one path that orphaned it. Tear it
     // down FIRST — the thread restore needs live KRW, which
-    // kexploit_terminal_cleanup() is about to park.
+    // kernel_session_shutdown() is about to park.
     pm_teardown_fastkill_session_for_terminate(reason ?: "terminal KRW cleanup");
 
-    if (!g_kexploit_done) {
-        printf("[SETTINGS] terminal KRW cleanup skipped: no local KRW session\n");
+    if (!g_kexploit_done && !terminus_backend_is_active()) {
+        printf("[SETTINGS] terminal KRW cleanup skipped: no local KRW or Terminus session\n");
         log_user("[CLEANUP] Nothing to clean up — no active KRW session.\n");
         g_springboard_rc_ready = 0;
         g_springboard_sandbox_escaped = 0;
@@ -3874,7 +3986,7 @@ static void settings_terminal_kexploit_cleanup_sync_internal(const char *reason)
     // while KRW is still in our hands. Best effort; no-op when nothing pends.
     remote_call_retry_pending_cleanup();
 
-    bool parked = kexploit_terminal_cleanup();
+    bool parked = kernel_session_shutdown();
     printf("[SETTINGS] terminal KRW cleanup result parked=%d\n", parked);
     // Round 17: "parked" alone does NOT mean recoverable — recovery needs the
     // NSUserDefaults primitive + launchd anchor saved THIS boot, and the
@@ -3991,8 +4103,8 @@ void settings_best_effort_termination_cleanup(const char *reason)
     // session) and its trapped launchd thread is precisely what must not be
     // orphaned at app death.
     if (!settings_has_active_termination_live_tweak() && !g_kexploit_done &&
-        !pm_fastkill_warm_session_exists()) {
-        printf("[SETTINGS] termination cleanup skipped: no live tweaks and no KRW session\n");
+        !pm_fastkill_warm_session_exists() && !terminus_backend_is_active()) {
+        printf("[SETTINGS] termination cleanup skipped: no live tweaks and no KRW/Terminus session\n");
         log_user("[CLEANUP] No live tweaks and no KRW session — nothing to tear down.\n");
         return;
     }
@@ -4002,6 +4114,9 @@ void settings_best_effort_termination_cleanup(const char *reason)
     BOOL locked = settings_acquire_actions_lock_wait("termination cleanup", 1500000);
     if (!locked) {
         log_user("[CLEANUP] Last-chance cleanup skipped because another operation is still active.\n");
+        // Still put the socket queue back: ending without that panics the
+        // kernel, which is worse than an operation that fails half-way.
+        if (terminus_backend_is_active()) (void)kernel_session_shutdown();
         return;
     }
 
@@ -4043,29 +4158,15 @@ void settings_best_effort_termination_cleanup(const char *reason)
     }
 }
 
-// Last-ditch safety net for the kill paths that never reach the cleanup above:
-// jetsam, force-quit, or a crash. Parks the RW PCB's filter at an address that
-// stays mapped, leaving the session otherwise intact and re-armable.
+// Compatibility lifecycle notification. Terminus owns the carrier state.
 void settings_park_krw_filter_for_background(void)
 {
     if (!g_kexploit_done) return;
-    bool parked = kexploit_krw_park_filter_safe();
-    printf("[SETTINGS] background KRW filter park: %d\n", parked);
+    bool parked = kernel_session_preserve();
+    printf("[SETTINGS] background Terminus session retained: %d\n", parked);
 }
 
-// Whether handing the sockets to launchd is worth doing right now.
-//
-// It is always *safe*: every KRW access funnels through early_kread /
-// early_kwrite32bytes, which re-make the fds via krw_lock_for_access() before
-// taking krwLock, and the detach closes them under that same lock. But it is
-// only *useful* when nothing is about to take them straight back. A live tweak
-// loop reattaches on its next tick, so detaching around one is pure churn --
-// and for a loop slower than the idle threshold it would detach and reattach
-// on every cycle, logging a line each time.
-//
-// So while live tweaks hold the session, the primitive stays in this process
-// and dies with it. Screen-lock and backgrounding are still covered: those
-// paths stop the loops first, then detach.
+// Background cleanup may proceed once no live feature owns the app session.
 BOOL settings_krw_idle_detach_allowed(void)
 {
     if (settings_any_registered_live_loop_running()) return NO;
@@ -4073,24 +4174,8 @@ BOOL settings_krw_idle_detach_allowed(void)
     return YES;
 }
 
-// True when lazy reattach-from-launchd should be SUPPRESSED: the app is
-// backgrounded or the screen is off, and no live tweak needs KRW there.
-//
-// Without this, a Process Viewer poll that was already in flight when the app
-// backgrounded reattaches the socket ~1 ms after the background detach — then
-// the next transition detaches again, thrashing detach/reattach many times a
-// second. That churn is what leaves the primitive fragile enough to die across
-// a suspend (the tweak flow survives because after ONE session-end detach
-// nothing reattaches until the next run). Suppressing reattach here makes the
-// backgrounded viewer behave like the tweak flow: detach once, rest untouched
-// in launchd, reattach only on the next foreground access. Live tweaks
-// (idle_detach NOT allowed) still reattach — they legitimately use KRW in the
-// background.
-BOOL settings_krw_reattach_suppressed(void)
-{
-    if (!settings_krw_idle_detach_allowed()) return NO;   // a live tweak needs KRW
-    return (g_app_in_background != 0 || g_screen_awake == 0);
-}
+
+
 
 // iOS 27 Terminus: on background/screen sleep, install the persistent helper
 // while the local KRW is still available. The helper waits for this process to
@@ -4104,171 +4189,33 @@ static void settings_install_terminus_helper_for_background(void)
     if (terminus_backend_is_helper_process() ||
         terminus_backend_is_helper_client()) return;
     if (terminus_backend_helper_waiting_for_self()) return;
-    if (!g_kexploit_done || !kexploit_krw_ready()) return;
+    if (!g_kexploit_done || !kernel_session_ready()) return;
     (void)terminus_backend_install_helper();
 }
 
-// Terminus targets without a launchd RemoteCall carrier (the MTE machines,
-// iPhone 17 Pro Max included) cannot keep the SpringBoard session alive
-// across backgrounding or screen lock. Live tweaks are therefore
-// foreground-only there: the loop runs and the session stays open while
-// Cyanide is active, and backgrounding tears the session down cleanly.
-static BOOL settings_terminus_foreground_only_session(void)
-{
-    return terminus_backend_target_supported() &&
-           !terminus_backend_launchd_remote_call_supported() &&
-           !terminus_backend_is_helper_client() &&
-           terminus_backend_is_active();
-}
 
-// Undo the in-session surfaces of live tweaks (NSBar's status-bar window,
-// ...) while the SpringBoard session is still live and the detach gate is
-// still open: RemoteCall acquisitions refuse to run once the gate is closed.
-// One-shot tweaks (cleanupOnTermination == NO) stay applied until respring.
-static void settings_stop_terminus_live_tweak_surfaces_for_background(void)
-{
-    if (!g_springboard_rc_ready) return;
-    @synchronized (settings_rc_lock()) {
-        if (!g_springboard_rc_ready) return;
-        g_settings_preserve_persistent_tweaks = 1;
-        settings_stop_springboard_tweaks_locked("background cleanup", NO);
-        g_settings_preserve_persistent_tweaks = 0;
-    }
-}
-
-// Terminus targets without a launchd RemoteCall carrier (the MTE machines,
-// iPhone 17 Pro Max included) cannot hand the kernel session to another
-// process across backgrounding. Leaving the local ANE/bulk session open in a
-// suspended app means iOS can kill it without applicationWillTerminate; the
-// bulk-session lease (Documents/bulk_session.open) then survives and every
-// later run refuses to start until the device reboots. Close the SpringBoard
-// session and tear the local chain down cleanly while the safe-detach
-// background task still holds us awake. The next Run re-opens it (the KASLR
-// slide is cached per boot). One-shot tweaks already applied in SpringBoard
-// stay applied until respring, matching the normal non-live run teardown.
-static void settings_shutdown_terminus_for_background(void)
-{
-    @synchronized (settings_rc_lock()) {
-        if (g_springboard_rc_ready) {
-            // Live-tweak surfaces were already stopped before the detach gate
-            // closed; this rest just ends the Duo session.
-            settings_destroy_springboard_remote_call_locked("background KRW detach");
-        }
-        settings_forget_springboard_tweak_state_locked();
-    }
-    bool ok = kexploit_terminal_cleanup();
-    printf("[SETTINGS] background: Terminus session closed %s\n",
-           ok ? "cleanly" : "with errors");
-    g_kexploit_done = NO;
-    g_springboard_rc_ready = 0;
-    g_springboard_sandbox_escaped = 0;
-    kutils_reset_self_cache();
-    settings_notify_remote_call_state_changed();
-}
-
-// Detach the KRW sockets to launchd on backgrounding so the primitive survives
-// device sleep (a session still held live by a suspended Cyanide dies across
-// sleep; one resting only in launchd's fileports does not). Live loops must be
-// stopped first: early_kread/kwrite abort hard if their socket fd disappears
-// mid-op. Falls back to the plain filter park when detach isn't available
-// (launchd not yet anchoring, or no live session).
+// Drain app-owned remote calls, then arrange Terminus helper recovery.
 void settings_detach_krw_for_background(void)
 {
     if (!g_kexploit_done) return;
-    // Round 25 (A): hold the exception-port teardown bypass for the WHOLE
-    // background-detach episode — the fastkill teardown below, the stop
-    // request, the gate drain-wait, and the detach itself. The bypass is
-    // PER-THREAD (owner model, F-04/F-07): excport_gate_blocked_for_caller()
-    // admits only exception-port ops/signs issued on the thread that holds
-    // it, so this hold covers the teardown work THIS thread runs (and the
-    // destroy/abandon internals it calls, which nest — depth-counted). Any
-    // other thread — a live tweak call, or the first-port responder, which
-    // only replies own-state and never signs — stays refused behind the
-    // closed gate (the runningboardd ABBA window); its late traps fall back
-    // to replied-unmodified and are repaired by the teardown drain.
     excport_teardown_bypass_begin("background-detach");
-    // Round 6: a suspended app is SIGKILLed without applicationWillTerminate,
-    // so the warm fastkill session must not outlive ANY backgrounding or screen
-    // blank — its trapped thread, orphaned at app death, watchdogs launchd ~22 s
-    // later (panic-full-2026-09-29-195243: swipe-kill of the suspended app, no
-    // terminate cleanup ran). Tear it down HERE, while KRW is still live; the
-    // session is rebuilt LAZILY by the first kill after each foreground return
-    // (round 8: pre-warm removed — per-cycle hijack churn caused
-    // panic-full-2026-09-29-215904; self-parking inside launchd is infeasible
-    // on arm64e, see kFastKillSelfParking). Runs BEFORE the
-    // already-detached early return on purpose: the teardown force-reattaches
-    // idle-detached sockets, and the flow below then re-parks them — end state
-    // unchanged (sockets resting in launchd, filter parked).
     if (kFastKillTeardownOnBackground)
         pm_teardown_fastkill_session_for_terminate("backgrounding/screen-blank");
-    if (kexploit_krw_sockets_detached()) {
-        // The idle parker already handed the fds over; nothing left to do.
-        printf("[SETTINGS] background: KRW already detached to launchd\n");
-        excport_teardown_bypass_end("background-detach");
-        return;
-    }
     settings_request_all_live_loops_stop("background KRW detach");
     settings_wait_live_loops_stopped_for_switch("background KRW detach");
-    // Terminus foreground-only session: live tweaks must be hidden from
-    // SpringBoard before the detach gate closes (in-session RemoteCalls are
-    // refused while it is held). The session itself is closed after the drain.
-    const BOOL terminusForegroundOnly = settings_terminus_foreground_only_session();
-    if (terminusForegroundOnly)
-        settings_stop_terminus_live_tweak_surfaces_for_background();
-    // A Process Viewer launchd kill (or its one-time warm-up hijack) is NOT a
-    // registered live loop, so the wait above does not cover it. Detaching the
-    // KRW sockets underneath an in-flight hijack strands a corrupted thread
-    // inside launchd and black-screens the device (live 9.log; and live 10.log
-    // 17:50:30 proved a drain-wait alone still races the NEXT acquisition —
-    // the kill acquired the guard in the same millisecond the detach ran).
-    //
-    // Gate protocol: CLOSE the detach gate first — new RemoteCall acquisitions
-    // fail-fast from here, so no kill can slip into the drain→detach gap —
-    // then wait (bounded; warm-up is ~2 s) for the in-flight op to finish
-    // restoring launchd's thread, then detach while the gate is still held.
-    // If it can't finish in 4 s, DO NOT detach: the SOF_NODEFUNCT-parked
-    // primitive survives backgrounding in-process, and the in-flight op keeps
-    // the sockets it needs to put launchd's thread back.
     remote_call_request_stop("background KRW detach");
     if (remote_call_detach_gate_acquire(4000, "background KRW detach")) {
-        if (krw_persistence_detach_for_background()) {
-            printf("[SETTINGS] background: KRW sockets detached to launchd\n");
-        } else if (terminusForegroundOnly && terminus_backend_is_active()) {
-            settings_shutdown_terminus_for_background();
-        } else {
-            bool parked = kexploit_krw_park_filter_safe();
-            printf("[SETTINGS] background: detach unavailable; filter park=%d\n", parked);
-        }
+        // The backend owns the carrier. No application socket detach is needed.
         remote_call_detach_gate_release("background KRW detach (done)");
     } else {
-        bool parked = kexploit_krw_park_filter_safe();
-        printf("[SETTINGS] background: RemoteCall STILL in flight after 4 s — "
-               "SKIPPING detach (parked=%d); KRW stays in-process so the "
-               "hijacked launchd thread can be restored\n", parked);
+        printf("[SETTINGS] background: remote call still active; retaining Terminus carrier\n");
     }
     excport_teardown_bypass_end("background-detach");
-
     settings_install_terminus_helper_for_background();
 }
 
-// Deliberately does NOT pull the fds back on wake any more.
-//
-// It used to reattach eagerly, because the wake re-apply (StatBar and friends)
-// needed live fds. krw_lock_for_access() now re-makes them on the next kernel
-// access instead, so the eager version only put the primitive back in the
-// app's hands for no reason -- and that is where it dies. 20260916-134338 is
-// the whole story in one log: handed to launchd at 13:43:44, survived the
-// screen sleeping at 13:43:46, then reattached on wake at 13:46:11 with
-// nothing asking for it, and was dead by 13:50:31. The next Run re-exploited.
-//
-// Leaving it detached costs one bootstrap_look_up on the next access and keeps
-// the primitive where it demonstrably survives.
-void settings_reattach_krw_for_foreground(void)
-{
-    if (!kexploit_krw_sockets_detached()) return;
-    printf("[SETTINGS] foreground: KRW left resting in launchd; "
-           "next kernel access re-makes the fds\n");
-}
+
+
 
 void settings_destroy_springboard_remote_call_sync(void)
 {
@@ -4306,9 +4253,12 @@ static bool settings_apply_sbc_from_defaults_locked(NSUserDefaults *d)
 {
     if (![d boolForKey:kSettingsSBCEnabled]) return false;
 
+    BOOL landscape = settings_home_screen_rotates() && [d boolForKey:kSettingsSBCLandscapeEnabled];
     return sbcustomizer_apply_in_session((int)[d integerForKey:kSettingsSBCDockIcons],
                                          (int)[d integerForKey:kSettingsSBCCols],
                                          (int)[d integerForKey:kSettingsSBCRows],
+                                         landscape ? (int)[d integerForKey:kSettingsSBCLandscapeCols] : 0,
+                                         landscape ? (int)[d integerForKey:kSettingsSBCLandscapeRows] : 0,
                                          [d boolForKey:kSettingsSBCHideLabels],
                                          [d boolForKey:kSettingsSBCArrangePages],
                                          (int)[d integerForKey:kSettingsSBCFirstPageIcons],
@@ -4594,6 +4544,15 @@ static BOOL settings_enabled_tweak_should_run(NSUserDefaults *d, NSString *key, 
     NSSet<NSString *> *onlyKeys = pendingOnly ? settings_run_only_keys() : nil;
     if (onlyKeys) return [onlyKeys containsObject:key];
     return !pendingOnly || settings_tweak_needs_apply(key);
+}
+
+// Icon labels belong to the Home Screen layout. A run limited to other tweaks
+// sets them only when that layout is already applied (its own relayout can
+// bring them back), not because the switches happen to be on.
+static BOOL settings_run_sets_icon_labels(NSSet<NSString *> *onlyKeys)
+{
+    return !onlyKeys || [onlyKeys containsObject:kSettingsSBCEnabled] ||
+           settings_tweak_is_applied(kSettingsSBCEnabled);
 }
 
 static NSTimeInterval settings_current_boot_epoch_seconds(void)
@@ -4893,6 +4852,19 @@ void settings_carplay_unlock_async(SettingsProgressBlock progress,
         finish(NO, unavailable);
         return;
     }
+    if (settings_springboard_session_blocked()) {
+        finish(NO, settings_springboard_unsupported_message());
+        return;
+    }
+    if (terminus_backend_needs_restart()) {
+        finish(NO, kSettingsRunNeedsRestartMessage);
+        return;
+    }
+    if (terminus_backend_needs_reopen() ||
+        (TerminusDuoRemoteCallSupported() && TerminusDuoGeneralSessionActive())) {
+        finish(NO, kSettingsRunNeedsReopenMessage);
+        return;
+    }
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         if (!settings_try_claim_actions_lock("CarPlay without Siri",
                                              "[CARPLAY] Another action is already running.")) {
@@ -4901,19 +4873,32 @@ void settings_carplay_unlock_async(SettingsProgressBlock progress,
         }
         BOOL kernelReady = NO;
         BOOL connected = NO;
+        BOOL terminus = terminus_backend_target_supported();
         @try {
             log_user("[CARPLAY] Requested from a link, shortcut or Control Center.\n");
-            step(0.1f, @"Getting kernel ready", 0);
+            step(0.1f, @"Getting kernel ready", terminus ? 25.0 : 0);
             kernelReady = settings_ensure_kexploit_for_read();
+            if (!kernelReady && terminus) {
+                kernelReady = settings_ensure_kexploit();
+            }
             if (kernelReady) {
-                step(0.3f, @"Waiting for CarPlay", 8.0);
+                step(0.35f, @"Waiting for CarPlay", 8.0);
                 for (int i = 0; i < 16 && !(connected = carplaysiri_connected()); i++) usleep(500000);
             }
         } @finally {
             settings_release_actions_lock();
         }
         if (!kernelReady) {
-            finish(NO, @"Cyanide needs kernel access from an earlier Run. Open Cyanide, tap Run once, then try again.");
+            if (terminus) {
+                NSString *krwMsg = terminus_backend_kaslr_restart_required()
+                    ? kSettingsRunKASLRFailedMessage
+                    : terminus_backend_needs_restart()
+                    ? kSettingsRunNeedsRestartMessage
+                    : kSettingsRunKRWFailedMessage;
+                finish(NO, krwMsg);
+            } else {
+                finish(NO, @"Cyanide needs kernel access from an earlier Run. Open Cyanide, tap Run once, then try again.");
+            }
             return;
         }
         if (!connected) {
@@ -4937,10 +4922,13 @@ void settings_carplay_unlock_async(SettingsProgressBlock progress,
             finish(ok, ok ? @"CarPlay works without Siri until the car disconnects."
                    : result == (int)CarPlaySiriNotConnected ? @"CarPlay isn't connected."
                    : result == (int)CarPlaySiriUnsupported ? @"This iOS version has no CarPlay Siri check Cyanide knows."
+                   : terminus_backend_needs_reopen() ? kSettingsRunNeedsReopenMessage
+                   : terminus_backend_needs_restart() ? kSettingsRunNeedsRestartMessage
                    : (message.length && result < 0 ? message : @"CarPlay didn't change. Check the Log."));
         }];
         // A run already in progress only queues a follow-up: don't wait forever.
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        int64_t waitSeconds = terminus ? 90 : 45;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(waitSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             if (!observer) return;
             [NSNotificationCenter.defaultCenter removeObserver:observer];
             observer = nil;
@@ -4958,6 +4946,8 @@ static BOOL settings_dark_tweaks_should_run(NSUserDefaults *d, BOOL pendingOnly)
         kSettingsDSDisableAppLibrary,
         kSettingsDSDisableIconFlyIn,
         kSettingsDSHideNewAppDots,
+        kSettingsDSHideDockBackground,
+        kSettingsDSHidePageDots,
         kSettingsDSZeroWakeAnimation,
         kSettingsDSZeroBacklightFade,
         kSettingsDSDoubleTapToLock,
@@ -4974,6 +4964,8 @@ typedef struct {
     bool disableAppLibrary;
     bool disableIconFlyIn;
     bool hideNewAppDots;
+    bool hideDockBackground;
+    bool hidePageDots;
     bool zeroWakeAnimation;
     bool zeroBacklightFade;
     bool doubleTapToLock;
@@ -4990,6 +4982,8 @@ static void settings_mark_dark_tweak_results(NSUserDefaults *d, SettingsDarkTwea
     mark(kSettingsDSDisableAppLibrary, result.disableAppLibrary);
     mark(kSettingsDSDisableIconFlyIn, result.disableIconFlyIn);
     mark(kSettingsDSHideNewAppDots, result.hideNewAppDots);
+    mark(kSettingsDSHideDockBackground, result.hideDockBackground);
+    mark(kSettingsDSHidePageDots, result.hidePageDots);
     mark(kSettingsDSZeroWakeAnimation, result.zeroWakeAnimation);
     mark(kSettingsDSZeroBacklightFade, result.zeroBacklightFade);
     mark(kSettingsDSDoubleTapToLock, result.doubleTapToLock);
@@ -5002,6 +4996,8 @@ static bool settings_dark_tweaks_result_all_ok(SettingsDarkTweaksResult result)
            result.disableAppLibrary &&
            result.disableIconFlyIn &&
            result.hideNewAppDots &&
+           result.hideDockBackground &&
+           result.hidePageDots &&
            result.zeroWakeAnimation &&
            result.zeroBacklightFade &&
            result.doubleTapToLock &&
@@ -5015,6 +5011,8 @@ static NSDictionary<NSString *, NSNumber *> *settings_dark_tweak_ids(void)
         kSettingsDSDisableAppLibrary:      @(DSTweakAppLibrary),
         kSettingsDSDisableIconFlyIn:       @(DSTweakIconFlyIn),
         kSettingsDSHideNewAppDots:         @(DSTweakNewAppDots),
+        kSettingsDSHideDockBackground:     @(DSTweakDockBackground),
+        kSettingsDSHidePageDots:     @(DSTweakPageDots),
         kSettingsDSZeroWakeAnimation:      @(DSTweakWakeAnimation),
         kSettingsDSZeroBacklightFade:      @(DSTweakBacklightFade),
         kSettingsDSDoubleTapToLock:        @(DSTweakDoubleTapLock),
@@ -5040,6 +5038,8 @@ static const char *settings_dark_tweak_title(NSString *key)
         kSettingsDSDisableAppLibrary: @"Disable App Library",
         kSettingsDSDisableIconFlyIn: @"Disable Icon Fly-In",
         kSettingsDSHideNewAppDots: @"Hide New App Dots",
+        kSettingsDSHideDockBackground: @"Hide Dock Background",
+        kSettingsDSHidePageDots: @"Hide Page Dots",
         kSettingsDSZeroWakeAnimation: @"Zero Wake Animation",
         kSettingsDSZeroBacklightFade: @"Zero Backlight Fade",
         kSettingsDSDoubleTapToLock: @"Double Tap to Lock",
@@ -5079,6 +5079,8 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
     BOOL disableAppLibrary = on(kSettingsDSDisableAppLibrary);
     BOOL disableIconFlyIn = on(kSettingsDSDisableIconFlyIn);
     BOOL hideNewAppDots = on(kSettingsDSHideNewAppDots);
+    BOOL hideDockBackground = on(kSettingsDSHideDockBackground);
+    BOOL hidePageDots = on(kSettingsDSHidePageDots);
     BOOL zeroWakeAnimation = on(kSettingsDSZeroWakeAnimation);
     BOOL zeroBacklightFade = on(kSettingsDSZeroBacklightFade);
     BOOL doubleTapToLock = on(kSettingsDSDoubleTapToLock);
@@ -5087,16 +5089,20 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
         .disableAppLibrary = true,
         .disableIconFlyIn = true,
         .hideNewAppDots = true,
+        .hideDockBackground = true,
+        .hidePageDots = true,
         .zeroWakeAnimation = true,
         .zeroBacklightFade = true,
         .doubleTapToLock = true,
         .dragCoefficient = true,
     };
 
-    printf("[DST] apply appLib=%d flyIn=%d dots=%d wake=%d backlight=%d dblTap=%d drag=%d\n",
+    printf("[DST] apply appLib=%d flyIn=%d dots=%d dockBg=%d pageDots=%d wake=%d backlight=%d dblTap=%d drag=%d\n",
            disableAppLibrary,
            disableIconFlyIn,
            hideNewAppDots,
+           hideDockBackground,
+           hidePageDots,
            zeroWakeAnimation,
            zeroBacklightFade,
            doubleTapToLock,
@@ -5113,6 +5119,14 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
     if (hideNewAppDots) {
         result.any = true;
         result.hideNewAppDots = darksword_tweak_hide_new_app_dots_in_session();
+    }
+    if (hideDockBackground) {
+        result.any = true;
+        result.hideDockBackground = darksword_tweak_hide_dock_background_in_session();
+    }
+    if (hidePageDots) {
+        result.any = true;
+        result.hidePageDots = darksword_tweak_hide_page_dots_in_session();
     }
     if (zeroWakeAnimation) {
         result.any = true;
@@ -5137,11 +5151,12 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
 // opens a SpringBoard RemoteCall session, writes the SBMinimumLockscreenIdleTime
 // preference, and leaves the rest to the respring the caller offers. Passing 0
 // removes the floor. Takes effect on the next respring and persists.
+static void settings_close_springboard_session_locked(const char *reason);
 static bool settings_apply_lock_screen_duration_body(long long seconds)
 {
+    if (file_access_applies()) return cy_lock_duration_set(seconds);   // no SpringBoard session
     if (!settings_ensure_kexploit()) {
-        printf("[LSD] kernel primitives were not acquired\n");
-        log_user("[LSD] Failed: kernel primitives were not acquired. Run the chain first.\n");
+        log_user("[LSD] Failed: kernel primitives were not acquired.\n");
         return false;
     }
     bool ok = false;
@@ -5150,10 +5165,46 @@ static bool settings_apply_lock_screen_duration_body(long long seconds)
             printf("[LSD] could not open SpringBoard channel\n");
         } else {
             ok = darksword_tweak_extend_lockscreen_duration_in_session(seconds);
+            // Saved: the respring question comes next, and a respring needs
+            // this connection. The question closes it otherwise.
+            if (!ok) settings_close_springboard_session_locked("Lock Screen Duration failed");
         }
     }
     settings_notify_package_queue_changed_async();
     return ok;
+}
+
+// While the SpringBoard connection is open, SpringBoard's main thread is held
+// for all but short breaks, and leaving Cyanide can end even those: the phone
+// then hangs until a 45 s limit. So a tool closes it as soon as it is done.
+static void settings_close_springboard_session_locked(const char *reason)
+{
+    if (!settings_has_persistent_springboard_remote_call_user() && g_springboard_rc_ready)
+        settings_destroy_springboard_remote_call_locked_internal_ex(reason, YES, YES);
+}
+
+// The same from the main thread. Another running action owns the connection
+// and closes it itself.
+static void settings_close_springboard_session_async(const char *reason)
+{
+    UIApplication *app = UIApplication.sharedApplication;
+    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+    void (^endTask)(void) = ^{
+        if (task == UIBackgroundTaskInvalid) return;
+        [app endBackgroundTask:task];
+        task = UIBackgroundTaskInvalid;
+    };
+    task = [app beginBackgroundTaskWithName:@"cyanide.close-springboard" expirationHandler:endTask];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (settings_try_claim_actions_lock(reason, NULL)) {
+            @try {
+                @synchronized (settings_rc_lock()) { settings_close_springboard_session_locked(reason); }
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), endTask);
+    });
 }
 
 static BOOL settings_apply_lock_screen_duration(long long seconds)
@@ -5170,11 +5221,40 @@ static BOOL settings_apply_lock_screen_duration(long long seconds)
     }
 }
 
+static BOOL settings_apply_preference_switches(CYSwitchFile file, NSDictionary<NSString *, NSNumber *> *changes)
+{
+    if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
+        log_user("[SWITCH] Another action is already running.\n");
+        return NO;
+    }
+    @try {
+        return cy_switches_set(file, changes);
+    } @finally {
+        __sync_lock_release(&g_settings_actions_running);
+    }
+}
+
+// The floor as iOS saved it, straight from SpringBoard's preferences file.
+// iOS 27 file access opens that folder without the exploit, while the way
+// through SpringBoard takes about a minute. NO: read it there instead.
+static BOOL settings_read_lock_screen_duration_file(long long *seconds)
+{
+    if (!file_access_applies()) return NO;
+    (void)cy_lock_duration_ready();
+    if (!cy_lock_duration_read(seconds)) return NO;
+    printf("[LSD] read from the preferences file: %lld\n", *seconds);
+    return YES;
+}
+
 // Reads the configured Lock Screen Duration floor from inside SpringBoard.
 // Returns seconds (>0), 0 when stock/unset, or a negative sentinel:
 //   -3 = another action is running, -2 = no kernel access, -1 = channel/read error.
 static long long settings_read_lock_screen_duration(void)
 {
+    if (file_access_applies()) {
+        long long seconds = 0;
+        return settings_read_lock_screen_duration_file(&seconds) ? seconds : -4;
+    }
     if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
         printf("[LSD] actions already running; ignoring read request\n");
         return -3;
@@ -5189,7 +5269,9 @@ static long long settings_read_lock_screen_duration(void)
                 printf("[LSD] read: could not open SpringBoard channel\n");
                 return -1;
             }
-            return darksword_tweak_read_lockscreen_duration_in_session();
+            long long seconds = darksword_tweak_read_lockscreen_duration_in_session();
+            settings_close_springboard_session_locked("Lock Screen Duration read");
+            return seconds;
         }
     } @finally {
         __sync_lock_release(&g_settings_actions_running);
@@ -5666,6 +5748,9 @@ static void settings_reset_sbc_defaults(void)
     [d setInteger:kSBCDefaultDockIcons forKey:kSettingsSBCDockIcons];
     [d setInteger:kSBCDefaultCols forKey:kSettingsSBCCols];
     [d setInteger:kSBCDefaultRows forKey:kSettingsSBCRows];
+    [d setBool:NO forKey:kSettingsSBCLandscapeEnabled];
+    [d setInteger:kSBCDefaultLandscapeCols forKey:kSettingsSBCLandscapeCols];
+    [d setInteger:kSBCDefaultLandscapeRows forKey:kSettingsSBCLandscapeRows];
     [d setBool:kSBCDefaultHideLabels forKey:kSettingsSBCHideLabels];
     [d setBool:kSBCDefaultDockLabels forKey:kSettingsSBCDockLabels];
     [d setBool:kSBCDefaultArrangePages forKey:kSettingsSBCArrangePages];
@@ -5698,7 +5783,7 @@ static void settings_reset_sbc_defaults(void)
 
 static bool settings_apply_ota_disabled_body(BOOL disable)
 {
-    if (!settings_ensure_kexploit()) {
+    if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
         printf("[OTA] kernel primitives were not acquired\n");
         log_user("[OTA] Failed: kernel primitives were not acquired. Please try running chain again.\n");
         return false;
@@ -5711,7 +5796,7 @@ static bool settings_apply_ota_disabled_body(BOOL disable)
 }
 
 // File-local since the OTA package stopped committing through the install
-// queue; settings_run_ota_action() below is the only caller.
+// queue; -[SettingsViewController performOTAWrite:] is the only caller.
 static BOOL settings_apply_ota_disabled(BOOL disable)
 {
     if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
@@ -5727,8 +5812,10 @@ static BOOL settings_apply_ota_disabled(BOOL disable)
 }
 
 // Reads current OTA state. Returns 0/1/2 (see darksword_ota_read_disabled) or a
-// negative sentinel: -3 = another action running, -2 = no kernel access,
-// -1 = filesystem access denied / read failed.
+// negative sentinel: -3 = another action running, -2 = no filesystem access,
+// -1 = filesystem access worked but the plist could not be read/parsed.
+// Cached root tokens are enough; a parked session is recovered only when the
+// token path fails. A fresh exploit is never started by a status read.
 static int settings_read_ota_status(void)
 {
     if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
@@ -5736,11 +5823,13 @@ static int settings_read_ota_status(void)
         return -3;
     }
     @try {
-        if (!settings_ensure_kexploit_for_read()) {
-            printf("[OTA] status read: no kernel access; not running the exploit for a read\n");
-            return -2;
-        }
-        return darksword_ota_read_disabled();
+        int status = darksword_ota_read_disabled();
+        if (status != -2) return status;
+        // The token path had no access. Recover a live/parked session and
+        // retry once; no fresh chain is started for a read.
+        if (settings_ensure_kexploit_for_read())
+            status = darksword_ota_read_disabled();
+        return status;
     } @finally {
         __sync_lock_release(&g_settings_actions_running);
     }
@@ -5786,22 +5875,6 @@ static long settings_automation_banners_action(SettingsAutomationBannersOp op)
         __sync_lock_release(&g_settings_actions_running);
     }
     return result;
-}
-
-static void settings_run_ota_action(BOOL disable)
-{
-    dispatch_async(dispatch_get_global_queue(0, 0), ^{
-        log_user("[OTA] %s OTA updates.\n", disable ? "Disabling" : "Enabling");
-        bool ok = settings_apply_ota_disabled(disable);
-        printf("[SETTINGS] OTA %s result=%d\n", disable ? "disable" : "enable", ok);
-        if (ok) {
-            log_user("[OK] OTA updates %s. Respring or reboot required for changes to take effect.\n",
-                     disable ? "disabled" : "enabled");
-        } else {
-            log_user("[FAIL] OTA %s failed — see log for [OTA] lines (likely sandbox patch or disabled.plist write).\n",
-                     disable ? "disable" : "enable");
-        }
-    });
 }
 
 static void settings_nano_set_defaults_values(NSInteger maxV, NSInteger minV, NSInteger minChipV, NSInteger minQuickV)
@@ -5859,8 +5932,12 @@ static BOOL settings_apply_nano_registry_internal(BOOL apply, BOOL *cachePushedO
     }
 
     @try {
-        if (!settings_ensure_kexploit()) {
-            log_user("[NANO] Failed: kernel primitives were not acquired. Please try running chain again.\n");
+        // On iOS 27 the Watch Pairing file actions can run through hotd0g
+        // without kernel access. prepare_sandbox() falls back to Terminus
+        // tokens when hotd0g cannot open the folder, and the UI helper below
+        // offers the usual run prompt in that case.
+        if (!file_access_applies() && !settings_ensure_kexploit()) {
+            log_user("[NANO] Failed: kernel primitives were not acquired. Run Terminus first.\n");
             return NO;
         }
 
@@ -5908,17 +5985,6 @@ static BOOL settings_apply_nano_registry_internal(BOOL apply, BOOL *cachePushedO
     }
 }
 
-// Installer path: still YES when only the cfprefsd push failed (the write
-// succeeded; re-queueing would not help), but the run's completion reports it
-// through the preflight note instead of a clean "Done".
-BOOL settings_apply_nano_registry_now(BOOL apply)
-{
-    BOOL pushed = YES;
-    BOOL ok = settings_apply_nano_registry_internal(apply, &pushed);
-    if (ok && !pushed) settings_note_run_preflight_failure(kSettingsNanoCachePushFailedMessage);
-    return ok;
-}
-
 static void settings_post_nano_action_complete(BOOL ok, BOOL pushed)
 {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -5943,8 +6009,8 @@ BOOL settings_apply_call_recording_sound_disabled(BOOL disabled)
     }
 
     @try {
-        if (!settings_ensure_kexploit()) {
-            log_user("[CALLREC] Failed: kernel primitives were not acquired. Please try running chain again.\n");
+        if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
+            log_user("[CALLREC] Failed: kernel primitives were not acquired. Run Terminus first.\n");
             return NO;
         }
         return call_recording_sound_set_disabled(disabled) ? YES : NO;
@@ -5962,8 +6028,8 @@ BOOL settings_apply_passcode_theme_now(BOOL apply)
 
     // No session handling here, same as every other panel action (Call
     // Recording, Hide Home Bar, Watch Pairing): the log lines go to the in-app
-    // buffer and, when a chain session file is open, are appended to it. After a
-    // fresh launch the queue run is what opens that file.
+    // buffer and are appended to the open chain session file. After a fresh
+    // launch runOneShotTweakNamed: opens that file.
     @try {
         if (!file_access_applies() && !settings_ensure_kexploit()) {
             log_user("[PASSCODE] Failed: kernel primitives were not acquired. Please try running chain again.\n");
@@ -6008,7 +6074,7 @@ BOOL settings_apply_hide_home_bar_hidden(BOOL hidden)
             }
             return ok;
         }
-        if (!settings_ensure_kexploit()) {
+        if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
             log_user("[HOME BAR] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             return NO;
         }
@@ -6026,6 +6092,30 @@ static void settings_run_nano_apply_action(void)
         BOOL pushed = YES;
         BOOL ok = settings_apply_nano_registry_internal(YES, &pushed);
         settings_post_nano_action_complete(ok, pushed);
+    });
+}
+
+// Try hotd0g for the file-only Watch Pairing actions before asking for a
+// kernel session. hotd0g needs no App Group; if its signing identity check
+// fails or the Shortcuts service is unavailable, the old Terminus gate runs.
+static void settings_nano_ensure_file_access_async(UIViewController *presenter,
+                                                   void (^completion)(BOOL ready))
+{
+    if (!file_access_applies()) {
+        settings_ensure_explicit_krw_async(presenter, @"Watch Pairing", completion);
+        return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *message = nil;
+        BOOL ok = file_access_ensure(&message);
+        if (!ok) {
+            log_user("[NANO] hotd0g file access is not usable: %s\n",
+                     (message ?: @"unknown reason").UTF8String);
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ok) { completion(YES); return; }
+            settings_ensure_explicit_krw_async(presenter, @"Watch Pairing", completion);
+        });
     });
 }
 
@@ -6081,7 +6171,7 @@ static void settings_run_nano_steer_action(void)
             return;
         }
         @try {
-            if (!settings_ensure_kexploit()) {
+            if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
                 log_user("[NANO-STEER] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             } else {
                 (void)nano_registry_steer_new_watch_product_alias();
@@ -6110,7 +6200,7 @@ static void settings_run_nano_seed_action(void)
             return;
         }
         @try {
-            if (!settings_ensure_kexploit()) {
+            if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
                 log_user("[NANO-SEED] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             } else {
                 NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
@@ -7380,7 +7470,7 @@ static BOOL settings_background_needs_keepalive(void)
            remote_call_helper_unaccounted_count() != 0 ||
            // Never blocks. A warm-up it reports as cold counts as in flight above.
            pm_fastkill_warm_session_hint() ||
-           (g_kexploit_done && !kexploit_krw_sockets_detached());
+           (g_kexploit_done);
 }
 
 // Releases Keep Alive after this many idle checks in a row (30 s), so a run's
@@ -7409,6 +7499,147 @@ static void settings_keepalive_idle_watch(uint64_t generation, NSUInteger idleCh
     });
 }
 
+// iOS 27: kernel access changes a socket queue of this process, and only
+// krw_deinit puts it back. iOS ends a suspended app without telling it; the
+// kernel then closes that socket and panics (sbflush, uipc_socket2.c). So give
+// kernel access up before Cyanide is suspended, once nothing uses it.
+static const int64_t kTerminusBackgroundGraceSeconds = 10;   // short app switches keep it
+static _Atomic uint64_t g_terminus_background_generation = 0;
+
+static BOOL settings_terminus_close_if_idle(void)
+{
+    if (settings_try_claim_action_slot() != kSettingsLockFree) return NO;
+    BOOL closed = NO;
+    @try {
+        if (g_app_in_background && !g_springboard_rc_ready && !settings_cleanup_in_progress() &&
+            !settings_any_registered_live_loop_running() &&
+            remote_call_inflight_count() == 0 && remote_call_helper_unaccounted_count() == 0) {
+            closed = kernel_session_shutdown();
+            g_kexploit_done = NO;
+            kutils_reset_self_cache();
+            settings_notify_remote_call_state_changed_preserving_applied(YES);
+            printf("[SETTINGS] background: kernel access closed=%d\n", closed);
+        }
+    } @finally {
+        settings_release_actions_lock();
+    }
+    return closed;
+}
+
+static void settings_terminus_close_for_background(void)
+{
+    if (!terminus_backend_is_active() || terminus_backend_is_helper_client()) return;
+    uint64_t generation = ++g_terminus_background_generation;
+    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+    void (^endTask)(void) = ^{   // main queue only
+        if (task == UIBackgroundTaskInvalid) return;
+        [UIApplication.sharedApplication endBackgroundTask:task];
+        task = UIBackgroundTaskInvalid;
+    };
+    task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"Close kernel access"
+                                                      expirationHandler:^{
+        (void)settings_terminus_close_if_idle();
+        endTask();
+    }];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        sleep((unsigned)kTerminusBackgroundGraceSeconds);
+        // A run can outlast the grace time: wait for it, however long.
+        while (generation == g_terminus_background_generation && g_app_in_background &&
+               terminus_backend_is_active() && !settings_terminus_close_if_idle())
+            usleep(500000);
+        dispatch_async(dispatch_get_main_queue(), endTask);
+    });
+}
+
+// The local Duo session traps SpringBoard's main thread. A session that stays
+// open for a live tweak lets that thread run the main run loop between remote
+// calls. That matters with Cyanide in front too: SpringBoard handles the Home
+// gesture, Control Center and notifications, and would otherwise answer only
+// in the hold limit's breaks (3 s in every 15).
+static volatile int g_terminus_app_inactive = 0;
+
+// A tool waits for something SpringBoard does on its main run loop.
+static _Atomic int g_springboard_tool_needs_run_loop = 0;
+
+static BOOL settings_terminus_live_pump_needed(void)
+{
+    // Another process' session (CarPlay, thermalmonitord) is not pumped.
+    if (!g_springboard_rc_ready) return NO;
+    if (g_springboard_tool_needs_run_loop) return YES;
+    if (!settings_any_registered_live_loop_running() &&
+        !settings_has_persistent_springboard_remote_call_user()) return NO;
+    // A run with Cyanide in front keeps the usual hold and release, so
+    // SpringBoard doesn't change between the calls of one step.
+    return g_settings_actions_running != kSettingsLockRun ||
+           g_app_in_background || g_terminus_app_inactive;
+}
+
+static void settings_terminus_live_pump_refresh(void)
+{
+    if (!TerminusDuoLiveSessionSupported() ||
+        !remote_call_duo_session_active()) return;
+    static _Atomic int lastLogged = 0;
+    BOOL needed = settings_terminus_live_pump_needed();
+    remote_call_set_live_main_loop_pump(needed, 25);
+    if (atomic_exchange(&lastLogged, needed ? 1 : 0) != (needed ? 1 : 0))
+        printf("[LIVE] SpringBoard run loop between calls: %s (background=%d inactive=%d)\n",
+               needed ? "on" : "off", g_app_in_background, g_terminus_app_inactive);
+}
+
+void settings_springboard_tool_set_run_loop(BOOL running)
+{
+    g_springboard_tool_needs_run_loop = running ? 1 : 0;
+    settings_terminus_live_pump_refresh();
+}
+
+// Live tweaks start and stop from many places (runs, switches, wake-ups), so
+// the state is checked once a second for as long as the session is open.
+static _Atomic uint64_t g_terminus_live_pump_watch = 0;
+
+static void settings_terminus_live_pump_watch_tick(uint64_t generation)
+{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)NSEC_PER_SEC),
+                   dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (generation != g_terminus_live_pump_watch || !g_springboard_rc_ready) return;
+        settings_terminus_live_pump_refresh();
+        settings_terminus_live_pump_watch_tick(generation);
+    });
+}
+
+static void settings_terminus_live_pump_watch_start(void)
+{
+    settings_terminus_live_pump_watch_tick(++g_terminus_live_pump_watch);
+}
+
+// A live tweak keeps the Duo SpringBoard session open. While Cyanide may be
+// suspended, the session must be able to give SpringBoard's main run loop
+// back, and Cyanide must stay alive to keep doing that. If Keep Alive was
+// turned off, turn it back on while live tweaks still use the session.
+static void settings_arm_terminus_live_duo_session(void)
+{
+    if (!TerminusDuoLiveSessionSupported() ||
+        !remote_call_duo_session_active()) return;
+    if (!settings_any_registered_live_loop_running() &&
+        !settings_has_persistent_springboard_remote_call_user()) return;
+    NSUserDefaults *liveDefaults = [NSUserDefaults standardUserDefaults];
+    if (![liveDefaults boolForKey:kSettingsKeepAlive]) {
+        [liveDefaults setBool:YES forKey:kSettingsKeepAlive];
+        log_user("[LIVE] Live tweaks need Keep Alive in the background. It has been turned back on.\n");
+    }
+    ds_keepalive_apply_enabled(YES);
+    settings_terminus_live_pump_refresh();
+}
+
+// Keep the main run loop going as soon as Cyanide stops being the active app.
+// With Keep Alive, a locked screen does not send didEnterBackground; the lock
+// screen is SpringBoard and still needs its main thread while Cyanide is in
+// front of it.
+void settings_application_will_resign_active(void)
+{
+    g_terminus_app_inactive = 1;
+    settings_terminus_live_pump_refresh();
+}
+
 void settings_application_did_enter_background(void)
 {
     // Round 21: refuse NEW own-process exception-port traps from this moment
@@ -7425,6 +7656,8 @@ void settings_application_did_enter_background(void)
     log_live_flush();
 
     if (settings_cleanup_in_progress()) return;
+
+    settings_arm_terminus_live_duo_session();
 
     // Round 6: tear down the warm fastkill session on EVERY backgrounding —
     // even when a live tweak keeps KRW in-process and the detach below is
@@ -7453,17 +7686,15 @@ void settings_application_did_enter_background(void)
 
     // KRW background survival: hand the socket fds to launchd so the primitive
     // survives device sleep (a suspended app holding live fds loses the socket).
-    // Only when no live tweak needs the session in-process. Terminus targets
-    // without a launchd carrier are foreground-only: any live tweak (NSBar) is
-    // stopped and the session is closed cleanly here.
-    if (settings_krw_idle_detach_allowed() ||
-        settings_terminus_foreground_only_session()) {
+    // Only when no live tweak needs the session in-process.
+    if (settings_krw_idle_detach_allowed()) {
         settings_detach_krw_for_background();
     }
 
     // Hold the window until Cyanide's in-flight RemoteCall ops have drained,
     // then release it (background queue; passive poll — no shared-state touch).
     settings_safe_detach_drain_and_end(safeDetach, "backgrounding");
+    settings_terminus_close_for_background();
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     BOOL themerLiveNeeded =
@@ -7525,6 +7756,7 @@ void settings_application_will_enter_foreground(void)
     // gate is a lifecycle fact, not a foreground-work item: open it (and
     // clear the background flag) unconditionally, then gate the rest.
     g_app_in_background = 0;
+    settings_terminus_live_pump_refresh();
     // Round 35: open the activation settle window — a fresh SpringBoard hijack
     // defers until it elapses (runningboardd task_policy_set ABBA avoidance).
     g_activation_settle_until_ns = settings_settle_until_after_activation();
@@ -7668,6 +7900,10 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
                 doneSent = YES;
                 return;
             }
+            if (settings_springboard_session_blocked()) {
+                message = settings_springboard_unsupported_message();
+                return;
+            }
             log_user("[LOCSVC] Turning Location Services %s…\n", enable ? "on" : "off");
             // Only now that work is needed: no live or parked kernel access
             // (e.g. after a restart) means the full exploit chain runs first
@@ -7680,7 +7916,7 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
             // the caller ask (in-app) or tell the user to open Cyanide.
             step(0.1f, @"Getting kernel ready", 0);
             BOOL kernelReady = settings_ensure_kexploit_for_read();
-            if (!kernelReady && !settings_tool_may_run_exploit(allowFullExploit)) {
+            if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(allowFullExploit))) {
                 message = kSettingsFullExploitRequiredMessage;
                 return;
             }
@@ -7841,7 +8077,7 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
             message = ok ? doneText() : @"Location Services did not change. Check the log.";
         } @finally {
             g_springboard_connect_progress = nil;
-            kexploit_set_full_run_notice(nil);
+            kernel_session_set_full_run_notice(nil);
             settings_release_actions_lock();
             postResult();   // no-op if already reported
             [CYControlReloader reloadLocationControl];   // show the real state in Control Center
@@ -7856,7 +8092,7 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
 }
 
 // File Browser access. The sandbox extension for "/" that SpringBoard issues
-// (escape_sbx_demo2_in_session) is consumed into THIS process and lasts until
+// (session_file_access_in_session) is consumed into THIS process and lasts until
 // it exits, independent of the SpringBoard channel. A path the app sandbox
 // always denies is the cheapest proof that it is in effect.
 BOOL settings_filesystem_access_available(void)
@@ -7909,7 +8145,7 @@ void settings_unlock_filesystem_async(BOOL allowFullExploit,
             // Live or parked kernel access only, unless the user confirmed a
             // full run: opening a browser must not reboot an A18 device unasked.
             BOOL kernelReady = settings_ensure_kexploit_for_read();
-            if (!kernelReady && !settings_tool_may_run_exploit(allowFullExploit)) {
+            if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(allowFullExploit))) {
                 message = kSettingsFullExploitRequiredMessage;
                 return;
             }
@@ -7923,7 +8159,7 @@ void settings_unlock_filesystem_async(BOOL allowFullExploit,
                     message = @"SpringBoard could not be reached.";
                     return;
                 }
-                int sbx = escape_sbx_demo2_in_session();
+                int sbx = session_file_access_in_session();
                 g_springboard_sandbox_escaped = (sbx == 0);
                 if (!settings_has_persistent_springboard_remote_call_user() && g_springboard_rc_ready) {
                     settings_destroy_springboard_remote_call_locked_internal_ex("file browser unlock",
@@ -7933,6 +8169,54 @@ void settings_unlock_filesystem_async(BOOL allowFullExploit,
             ok = settings_filesystem_access_available();
             message = ok ? @"Filesystem sandbox lifted — File Browser ready."
                          : @"The sandbox could not be lifted. Check the log.";
+        } @finally {
+            settings_release_actions_lock();
+            finish(ok, message);
+        }
+    });
+}
+
+// The File Browser's old route: Terminus root tokens on iOS 27 (cached tokens
+// for this boot, or a live/parked session), the SpringBoard sandbox extension
+// before that. Unlike settings_unlock_filesystem_async this never calls hotd0g.
+static BOOL pm_local_root_ensure_access(NSString **errorOut);
+
+void settings_unlock_filesystem_with_root_tokens_async(BOOL allowFullExploit,
+                                                      void (^completion)(BOOL ok, NSString *message))
+{
+    void (^finish)(BOOL, NSString *) = ^(BOOL ok, NSString *message) {
+        if (message) log_user("%s %s\n", ok ? "[OK]" : "[WARN]", message.UTF8String);
+        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(ok, message); });
+    };
+    if (settings_filesystem_access_available()) { finish(YES, nil); return; }
+    if (!settings_device_supported()) { finish(NO, settings_unsupported_message()); return; }
+    if (!file_access_applies()) {
+        settings_unlock_filesystem_async(allowFullExploit, completion);
+        return;
+    }
+    dispatch_async(dispatch_get_global_queue(0, 0), ^{
+        if (!settings_try_claim_actions_lock("File Browser",
+                                             "[FILES] Another action is already running.")) {
+            finish(NO, @"Another action is already running. Try again when it has finished.");
+            return;
+        }
+        BOOL ok = NO;
+        NSString *message = nil;
+        @try {
+            log_user("[FILES] Lifting the filesystem sandbox with Terminus root tokens…\n");
+            BOOL escaped = pm_local_root_ensure_access(&message);
+            if (!escaped && allowFullExploit && settings_tool_may_run_exploit(YES) &&
+                settings_ensure_kexploit()) {
+                escaped = pm_local_root_ensure_access(&message);
+            }
+            if (escaped && settings_filesystem_access_available()) {
+                ok = YES;
+                message = @"Filesystem sandbox lifted — File Browser ready.";
+            } else if (!escaped) {
+                message = kSettingsFullExploitRequiredMessage;
+            } else {
+                message = @"The sandbox was lifted, but the file folders still could not be opened. Check the log.";
+            }
         } @finally {
             settings_release_actions_lock();
             finish(ok, message);
@@ -7954,12 +8238,152 @@ static void settings_simple_alert(UIViewController *presenter, NSString *title, 
     [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [presenter presentViewController:ac animated:YES completion:nil];
 }
+// "Not Supported" with an Experimental opt-in when a manifest profile exists.
+static void settings_not_supported_alert(UIViewController *presenter)
+{
+    if (!presenter) return;
+    if (!terminus_backend_experimental_available()) {
+        settings_simple_alert(presenter, @"Not Supported", settings_unsupported_message());
+        return;
+    }
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Experimental"
+        message:settings_unsupported_message() preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Enable Experimental" style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *a) {
+        terminus_backend_set_experimental_enabled(true);
+        settings_simple_alert(presenter, @"Experimental Enabled",
+            @"Run Cyanide again. If it fails, please send the log. You can turn "
+             "Experimental off in Settings, System Info.");
+    }]];
+    [presenter presentViewController:ac animated:YES completion:nil];
+}
 
-static void settings_run_exploit_with_log_confirmed(UIViewController *presenter, void (^completion)(BOOL ready))
+static __weak UIView *gSettingsFollowupProgressView;
+
+static void settings_remove_followup_progress(void)
+{
+    UIView *overlay = gSettingsFollowupProgressView;
+    gSettingsFollowupProgressView = nil;
+    if (overlay) [overlay removeFromSuperview];
+}
+
+static UIWindow *settings_followup_window(void)
+{
+    UIWindow *fallback = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            if (window.isKeyWindow && !window.hidden) return window;
+            if (!fallback && !window.hidden) fallback = window;
+        }
+    }
+    return fallback ?: UIApplication.sharedApplication.windows.firstObject;
+}
+
+// A short, non-blocking activity overlay for preflight checks and for the gap
+// between the Terminus log closing and the requested action showing its own UI.
+// It is a window-level overlay, so a follow-up alert or activity screen can
+// cover it; the caller removes it, and a timeout is the fallback.
+static void settings_show_activity_progress(NSString *titleText, NSString *detailText,
+                                            NSTimeInterval timeout)
+{
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_show_activity_progress(titleText, detailText, timeout);
+        });
+        return;
+    }
+    settings_remove_followup_progress();
+    UIWindow *window = settings_followup_window();
+    if (!window) return;
+
+    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.52];
+    overlay.userInteractionEnabled = NO;
+
+    UIView *card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [UIColor colorWithRed:0.09 green:0.10 blue:0.13 alpha:0.98];
+    card.layer.cornerRadius = 16.0;
+    card.layer.borderWidth = 0.5;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    card.clipsToBounds = YES;
+    [overlay addSubview:card];
+
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    spinner.color = [UIColor colorWithWhite:0.92 alpha:1.0];
+    [spinner startAnimating];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = titleText.length ? titleText : @"Working…";
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    title.textColor = UIColor.whiteColor;
+    title.textAlignment = NSTextAlignmentCenter;
+
+    UILabel *detail = [[UILabel alloc] init];
+    detail.numberOfLines = 0;
+    detail.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
+    detail.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
+    detail.textAlignment = NSTextAlignmentCenter;
+    detail.text = detailText.length ? detailText : @"Please wait…";
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ spinner, title, detail ]];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 10;
+    [card addSubview:stack];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:32],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-32],
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:24],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-24],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+    ]];
+
+    [window addSubview:overlay];
+    gSettingsFollowupProgressView = overlay;
+    if (timeout <= 0) return;
+    __weak UIView *weakOverlay = overlay;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (gSettingsFollowupProgressView == weakOverlay)
+            settings_remove_followup_progress();
+    });
+}
+
+// For work that goes through SpringBoard: opening that connection alone can
+// take most of a minute. Stays until the caller removes it, and takes the
+// touches meanwhile, since a second action would only be refused. The timeout
+// is just there so that a lost completion can't lock the screen for good.
+static void settings_show_springboard_progress(NSString *toolName)
+{
+    settings_show_activity_progress(toolName,
+        @"Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.", 300.0);
+    gSettingsFollowupProgressView.userInteractionEnabled = YES;
+}
+
+static void settings_show_followup_progress(NSString *toolName)
+{
+    NSString *detail = toolName.length
+        ? [NSString stringWithFormat:@"Continuing with %@…", toolName]
+        : @"Starting the requested action…";
+    settings_show_activity_progress(@"Kernel access ready", detail, 8.0);
+}
+
+static void settings_run_exploit_with_log_confirmed(UIViewController *presenter, NSString *followUp,
+                                                    void (^completion)(BOOL ready))
 {
     g_settings_manual_exploit_running = YES;
     LogViewController *log = [[LogViewController alloc] init];
-    log.title = @"Run Exploit";
+    log.title = terminus_backend_target_supported() ? @"Run Terminus" : @"Run Exploit";
     UINavigationController *lnav = [[UINavigationController alloc] initWithRootViewController:log];
     __weak UINavigationController *weakNav = lnav;
     log.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -7972,14 +8396,17 @@ static void settings_run_exploit_with_log_confirmed(UIViewController *presenter,
             BOOL ready = NO;
             if (settings_try_claim_actions_lock("Run Exploit",
                                                 "[KRW] Another action is already running; try again when it has finished.")) {
+                unsigned logSession = log_session_begin_if_none();
                 @try {
                     log_user("[KRW] Getting kernel access (no tweaks are applied)…\n");
                     ready = settings_ensure_kexploit_for_read();
                     if (!ready) ready = settings_ensure_kexploit();
-                    ready = ready && kexploit_krw_ready();
+                    ready = ready && kernel_session_ready();
                     log_user(ready ? "[OK] Kernel access is ready. The tools can use it now.\n"
                                    : "[WARN] Kernel access could not be acquired. See the log above.\n");
                 } @finally {
+                    // The file stays open: the tool this was for logs next.
+                    log_session_finish(logSession);
                     settings_release_actions_lock();
                 }
             }
@@ -7988,25 +8415,29 @@ static void settings_run_exploit_with_log_confirmed(UIViewController *presenter,
                 UINavigationController *nav = weakNav;
                 if (ready && nav.presentingViewController) {
                     [nav.presentingViewController dismissViewControllerAnimated:YES completion:^{
-                        if (completion) completion(YES);
+                        if (completion) {
+                            settings_show_followup_progress(followUp);
+                            completion(YES);
+                        }
                     }];
                     return;
                 }
+                if (ready) settings_show_followup_progress(followUp);
                 if (completion) completion(ready);
             });
         });
     }];
 }
 
-static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason,
+static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason, NSString *followUp,
                                                 void (^completion)(BOOL ready));
 
 void settings_run_exploit_with_log(UIViewController *presenter, void (^completion)(BOOL ready))
 {
-    settings_run_exploit_with_log_reason(presenter, nil, completion);
+    settings_run_exploit_with_log_reason(presenter, nil, nil, completion);
 }
 
-static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason,
+static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason, NSString *followUp,
                                                 void (^completion)(BOOL ready))
 {
     // On top of whatever is shown (e.g. the activity log), but never over an alert.
@@ -8024,7 +8455,7 @@ static void settings_run_exploit_with_log_reason(UIViewController *presenter, NS
         return;
     }
     if (!settings_device_supported()) {
-        settings_simple_alert(presenter, @"Not Supported", settings_unsupported_message());
+        settings_not_supported_alert(presenter);
         if (completion) completion(NO);
         return;
     }
@@ -8037,30 +8468,36 @@ static void settings_run_exploit_with_log_reason(UIViewController *presenter, NS
     // Only LIVE access short-circuits. A saved session the caller just failed
     // to restore (e.g. launchd lookup failing) must not report success, or
     // the caller would retry and fail in a loop without ever asking.
-    if (g_kexploit_done && kexploit_krw_session_active()) {
+    if (g_kexploit_done && kernel_session_active()) {
         if (completion) completion(YES);
         return;
     }
-    if (!settings_device_is_a18_above()) {
-        // A run that can't reboot this device: no need to ask.
-        settings_run_exploit_with_log_confirmed(presenter, completion);
+    // On iOS 27 (Terminus) ALWAYS ask first, on every chip, then run in the
+    // visible log window. Never start a background chain without confirmation.
+    if (!settings_device_is_a18_above() && !file_access_applies()) {
+        settings_run_exploit_with_log_confirmed(presenter, followUp, completion);
         return;
     }
-    NSString *message = [NSString stringWithFormat:@"%@"
-                        @"Run the exploit now? No tweaks are applied, and the log is shown while it runs. "
-                        @"It can take a while.\n\n"
-                        @"On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just try again.",
-                        reason.length ? [reason stringByAppendingString:@"\n\n"] : @""];
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Run Exploit?" message:message
+    BOOL isTerminus = terminus_backend_target_supported();
+    NSString *runTitle = isTerminus ? @"Run Terminus?" : @"Run Exploit?";
+    NSString *runButton = isTerminus ? @"Run Terminus" : @"Run Exploit";
+    NSString *engine = isTerminus ? @"Terminus" : @"the exploit";
+    NSString *a18Note = settings_device_is_a18_above()
+        ? @"\n\nOn A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just try again."
+        : @"";
+    NSString *message = [NSString stringWithFormat:@"%@Run %@ now? No tweaks are applied, and the log is shown while it runs. "
+                        @"It takes a minute; keep Cyanide open in the foreground.%@",
+                        reason.length ? [reason stringByAppendingString:@"\n\n"] : @"", engine, a18Note];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:runTitle message:message
                                                          preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
         if (completion) completion(NO);
     }]];
     __weak UIViewController *weakPresenter = presenter;
-    [ac addAction:[UIAlertAction actionWithTitle:@"Run Exploit" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [ac addAction:[UIAlertAction actionWithTitle:runButton style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         UIViewController *p = weakPresenter;
         if (p) {
-            settings_run_exploit_with_log_confirmed(p, completion);
+            settings_run_exploit_with_log_confirmed(p, followUp, completion);
         } else if (completion) {
             // The user accepted, but the presenting scene disappeared before
             // UIKit could start the log. Never leave an external requester
@@ -8069,6 +8506,49 @@ static void settings_run_exploit_with_log_reason(UIViewController *presenter, NS
         }
     }]];
     [presenter presentViewController:ac animated:YES completion:nil];
+}
+
+void settings_ensure_explicit_krw_async(UIViewController *presenter,
+                                        NSString *toolName,
+                                        void (^completion)(BOOL ready))
+{
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL ready = settings_ensure_kexploit_for_read() && kernel_session_ready();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ready) { completion(YES); return; }
+            if (!settings_device_supported()) {
+                if (presenter) settings_not_supported_alert(presenter);
+                completion(NO);
+                return;
+            }
+            UIViewController *host = settings_active_presenter(presenter);
+            if (!host) { completion(NO); return; }
+            BOOL isTerminus = terminus_backend_target_supported();
+            NSString *runTitle = isTerminus ? @"Run Terminus?" : @"Run Exploit?";
+            NSString *runButton = isTerminus ? @"Run Terminus" : @"Run Exploit";
+            NSString *msg = [NSString stringWithFormat:
+                @"%@ needs kernel access, and there is no active session.\n\n"
+                @"%@ now? Only kernel access is acquired — no tweaks are applied. "
+                @"It takes about 30–60 seconds; keep Cyanide open in the foreground. "
+                @"A failed run can restart the device.",
+                toolName ?: @"This action", runButton];
+            UIAlertController *ac = [UIAlertController alertControllerWithTitle:runTitle message:msg
+                                                                 preferredStyle:UIAlertControllerStyleAlert];
+            [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
+                (void)a;
+                completion(NO);
+            }]];
+            __weak UIViewController *weakHost = host;
+            [ac addAction:[UIAlertAction actionWithTitle:runButton style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                (void)a;
+                __strong typeof(weakHost) strongHost = weakHost;
+                if (!strongHost || g_settings_manual_exploit_running) { completion(NO); return; }
+                settings_run_exploit_with_log_confirmed(strongHost, toolName, completion);
+            }]];
+            [host presentViewController:ac animated:YES completion:nil];
+        });
+    });
 }
 
 BOOL settings_kernel_access_available(void)
@@ -8087,7 +8567,7 @@ static const void *kSettingsExploitOfferedKey = &kSettingsExploitOfferedKey;
 
 // The popup, once per screen. A screen still being pushed (no window yet, or
 // another popup up) is retried briefly instead of skipped.
-static void settings_offer_exploit_popup(UIViewController *tool, NSString *reason,
+static void settings_offer_exploit_popup(UIViewController *tool, NSString *reason, NSString *followUp,
                                          void (^done)(BOOL), int triesLeft)
 {
     if (!tool || objc_getAssociatedObject(tool, kSettingsExploitOfferedKey)) return;
@@ -8095,13 +8575,13 @@ static void settings_offer_exploit_popup(UIViewController *tool, NSString *reaso
         if (triesLeft <= 0) return;
         __weak UIViewController *weakTool = tool;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(400 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-            settings_offer_exploit_popup(weakTool, reason, done, triesLeft - 1);
+            settings_offer_exploit_popup(weakTool, reason, followUp, done, triesLeft - 1);
         });
         return;
     }
-    if (g_kexploit_done && kexploit_krw_session_active()) { done(YES); return; }   // live only (see above)
+    if (g_kexploit_done && kernel_session_active()) { done(YES); return; }   // live only (see above)
     objc_setAssociatedObject(tool, kSettingsExploitOfferedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    settings_run_exploit_with_log_reason(tool, reason, done);
+    settings_run_exploit_with_log_reason(tool, reason, followUp, done);
 }
 
 BOOL settings_tool_exploit_was_offered(UIViewController *tool)
@@ -8116,7 +8596,7 @@ void settings_tool_needs_exploit(UIViewController *tool, UITableView *tableView,
     NSString *reason = [NSString stringWithFormat:@"%@ needs kernel access, and there is no saved session.", toolName];
     void (^again)(void) = [retry copy];
     void (^done)(BOOL) = ^(BOOL ready) { if (ready && again) again(); };
-    settings_offer_exploit_popup(tool, reason, done, 10);
+    settings_offer_exploit_popup(tool, reason, toolName, done, 10);
 }
 
 // Runs `work` inside SpringBoard for a tool screen (lara tools): live or saved
@@ -8131,6 +8611,7 @@ void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
         if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(ok, message); });
     };
     if (!settings_device_supported()) { finish(NO, settings_unsupported_message()); return; }
+    if (settings_springboard_session_blocked()) { finish(NO, settings_springboard_unsupported_message()); return; }
     NSString *owner = [NSString stringWithUTF8String:tag ?: "Tool"];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         if (!settings_try_claim_actions_lock(owner.UTF8String, "[LARA] Another action is already running.")) {
@@ -8140,8 +8621,8 @@ void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
         BOOL ok = NO;
         NSString *message = nil;
         @try {
-            BOOL kernelReady = settings_ensure_kexploit_for_read();
-            if (!kernelReady && !settings_tool_may_run_exploit(NO)) {
+            BOOL kernelReady = settings_ensure_kexploit_for_read() && kernel_session_ready();
+            if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(NO))) {
                 message = kSettingsFullExploitRequiredMessage;
                 return;
             }
@@ -8155,7 +8636,11 @@ void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
                     message = @"SpringBoard could not be reached.";
                     return;
                 }
-                ok = work ? work() : YES;
+                @try {
+                    ok = work ? work() : YES;
+                } @finally {
+                    settings_springboard_tool_set_run_loop(NO);
+                }
                 if (!settings_has_persistent_springboard_remote_call_user() && g_springboard_rc_ready)
                     settings_destroy_springboard_remote_call_locked_internal_ex(tag ?: "tool", YES, YES);
             }
@@ -8167,14 +8652,37 @@ void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
     });
 }
 
-// Daemons screen: launchd's disabled.plist. Like the File Browser, only a
-// live or parked kernel session is used unless the user confirmed a full run.
+// Daemon Manager write: launchd's disabled.plist. Writes may need APFS
+// owner/mode widening, so this path still requires a live or parked kernel
+// session (unless the user confirmed a full run). Reads use the token-first
+// settings_root_file_access_ready() gate instead.
 static BOOL settings_daemons_kernel_ready(BOOL allowFullExploit, NSString **message)
 {
-    if (settings_ensure_kexploit_for_read()) return YES;
-    if (!settings_tool_may_run_exploit(allowFullExploit)) { *message = kSettingsFullExploitRequiredMessage; return NO; }
-    if (settings_ensure_kexploit()) return YES;
-    *message = @"Kernel access could not be acquired. Run the chain, then try again.";
+    if (settings_ensure_kexploit_for_read() && kernel_session_ready()) return YES;
+    // iOS 27/Terminus NEVER runs a fresh chain silently from a tool callback:
+    // callers get kSettingsFullExploitRequiredMessage and must confirm with
+    // the user and run in the visible log window.
+    if (!file_access_applies() && settings_tool_may_run_exploit(allowFullExploit) && settings_ensure_kexploit()) return YES;
+    if (message) *message = kSettingsFullExploitRequiredMessage;
+    return NO;
+}
+
+// Root file access for reads and for operations that can run with only a
+// lifted sandbox. Cached Terminus root tokens / hotd0g need no kernel session;
+// only when they fail do we recover a live/parked session. Non-Terminus builds
+// still need kernel access for the in-place sandbox patch, so that route keeps
+// the old live/parked gate. Never starts a fresh chain on iOS 27.
+static BOOL settings_root_file_access_ready(BOOL allowFullExploit, NSString **message)
+{
+    if (terminus_backend_target_supported()) {
+        if (darksword_prepare_var_rw()) return YES;
+        if (settings_ensure_kexploit_for_read() && darksword_prepare_var_rw()) return YES;
+        if (message) *message = kSettingsFullExploitRequiredMessage;
+        return NO;
+    }
+    if (settings_ensure_kexploit_for_read() && kernel_session_ready()) return YES;
+    if (settings_tool_may_run_exploit(allowFullExploit) && settings_ensure_kexploit()) return YES;
+    if (message) *message = kSettingsFullExploitRequiredMessage;
     return NO;
 }
 
@@ -8227,7 +8735,10 @@ static NSDictionary<NSString *, NSString *> *settings_launchd_job_programs(void)
 static NSDictionary *settings_daemons_running(void)
 {
     int cap = 4096;
-    procmgr_entry_t *buf = calloc((size_t)cap, sizeof(procmgr_entry_t));
+    // iOS 27: never run procmgr_list here (it brings up init_xpf/ksafe and the
+    // allproc walk is unverified on Terminus, especially under MTE). Rows show
+    // "status unknown"; enabled/disabled state and saving come from disabled.plist.
+    procmgr_entry_t *buf = file_access_applies() ? NULL : calloc((size_t)cap, sizeof(procmgr_entry_t));
     int n = buf ? procmgr_list(buf, cap) : -1;
     // Without the process list the job list still says which labels exist
     // here: keep that ("missing"), and mark every row's run state unknown.
@@ -8294,7 +8805,7 @@ void settings_daemons_read_async(BOOL allowFullExploit,
             message = @"Another action is already running. Try again when it has finished.";
         } else {
             @try {
-                if (settings_daemons_kernel_ready(allowFullExploit, &message)) {
+                if (settings_root_file_access_ready(allowFullExploit, &message)) {
                     disabled = launchd_disabled_read();
                     if (!disabled) message = @"The list of disabled daemons could not be read. Check the log.";
                     else running = settings_daemons_running();
@@ -8313,8 +8824,8 @@ void settings_daemons_read_async(BOOL allowFullExploit,
 // front, so the rows describe one moment (they can change right after).
 NSDictionary *settings_kernel_access_status(void)
 {
-    BOOL live = g_kexploit_done && kexploit_krw_session_active();
-    BOOL parked = krw_persistence_launchd_holds_krw() || krw_persistence_has_saved_recovery();
+    BOOL live = g_kexploit_done && kernel_session_active();
+    BOOL parked = krw_persistence_helper_available() || krw_persistence_has_saved_recovery();
     BOOL springboard = g_springboard_rc_ready != 0;
     NSString *state, *detail;
     if (live) {
@@ -8329,6 +8840,8 @@ NSDictionary *settings_kernel_access_status(void)
     }
     return @{ @"state": state, @"detail": detail, @"springboard": @(springboard) };
 }
+
+NSString * const kSettingsBatterySourceLog = @"the battery log";
 
 // AppleSmartBattery's registry properties read in this process. The app
 // sandbox may hide them; nil (or no CycleCount) then.
@@ -8392,6 +8905,30 @@ static NSDictionary *settings_battery_props_springboard_locked(void)
     return result;
 }
 
+static BOOL pm_local_root_ensure_access(NSString **errorOut);
+
+// iOS 27: iOS's own battery log, with
+// the charge and power state iOS gives every app.
+static NSDictionary *settings_battery_props_log(NSString **error)
+{
+    if (!pm_local_root_ensure_access(error)) return nil;
+    NSMutableDictionary *battery = [battery_log_read(error) mutableCopy];
+    if (!battery) return nil;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        UIDevice *device = UIDevice.currentDevice;
+        BOOL monitored = device.batteryMonitoringEnabled;
+        device.batteryMonitoringEnabled = YES;
+        UIDeviceBatteryState state = device.batteryState;
+        if (device.batteryLevel >= 0) battery[@"CurrentCapacity"] = @(lroundf(device.batteryLevel * 100));
+        if (state != UIDeviceBatteryStateUnknown) {
+            battery[@"IsCharging"] = @(state == UIDeviceBatteryStateCharging);
+            battery[@"ExternalConnected"] = @(state != UIDeviceBatteryStateUnplugged);
+        }
+        device.batteryMonitoringEnabled = monitored;
+    });
+    return battery;
+}
+
 void settings_battery_info_async(BOOL allowFullExploit,
                                  void (^completion)(NSDictionary *battery, NSString *source, NSString *message))
 {
@@ -8409,12 +8946,24 @@ void settings_battery_info_async(BOOL allowFullExploit,
                 message = @"Another action is already running. Try again when it has finished.";
             } else {
                 @try {
+                    // The log takes about a second; opening a SpringBoard session
+                    // takes close to a minute. Tokens cached for this boot are
+                    // enough, so try before asking for kernel access.
+                    NSString *logError = nil;
+                    if (file_access_applies()) battery = settings_battery_props_log(&logError);
+                    if (battery) source = kSettingsBatterySourceLog;
                     // iOS 27: never start a run for this unasked, on any device.
-                    BOOL ready = !allowFullExploit && file_access_applies()
+                    BOOL ready = battery ? NO : !allowFullExploit && file_access_applies()
                         ? settings_ensure_kexploit_for_read()
                         : settings_daemons_kernel_ready(allowFullExploit, &message);
-                    if (!ready && !message) message = kSettingsFullExploitRequiredMessage;
-                    if (ready) {
+                    if (!battery && !ready && !message) message = kSettingsFullExploitRequiredMessage;
+                    if (!battery && ready && logError)
+                        printf("[SYSINFO] battery log: %s\n", logError.UTF8String);
+                    if (ready && file_access_applies() &&
+                        !terminus_backend_springboard_session_supported() &&
+                        !TerminusA13LegacySessionSupported()) {
+                        message = logError ?: @"The battery information could not be read. Check the log.";
+                    } else if (ready) {
                         @synchronized (settings_rc_lock()) {
                             BOOL opened = !g_springboard_rc_ready;
                             if (!settings_ensure_springboard_remote_call_locked()) {
@@ -8440,7 +8989,7 @@ void settings_battery_info_async(BOOL allowFullExploit,
 
 NSSet<NSString *> *settings_running_process_names(void)
 {
-    if (!kexploit_krw_ready()) return nil;
+    if (!kernel_session_ready()) return nil;
     int cap = 4096;
     procmgr_entry_t *buf = calloc((size_t)cap, sizeof(procmgr_entry_t));
     int n = buf ? procmgr_list(buf, cap) : -1;
@@ -8457,7 +9006,7 @@ NSSet<NSString *> *settings_running_process_names(void)
 
 NSSet<NSString *> *settings_active_process_names(void)
 {
-    if (!kexploit_krw_ready()) return nil;
+    if (!kernel_session_ready()) return nil;
     // suspend_count is runtime-calibrated from our own task and launchd. A
     // failed calibration leaves every count at -1; those names are kept in the
     // set so Cleaner skips them rather than deleting a possibly-live cache.
@@ -8493,12 +9042,6 @@ NSSet<NSString *> *settings_active_process_names(void)
     return names;
 }
 
-// iOS 27 file access starts at mobile's folder; "/" can't be listed there.
-static NSString *settings_file_browser_start_path(void)
-{
-    return file_access_applies() ? @"/private/var/mobile" : @"/";
-}
-
 UIViewController *settings_make_cleaner_viewer(void)
 {
     return [[CleanerViewController alloc] init];
@@ -8531,8 +9074,10 @@ void settings_daemons_apply_async(NSDictionary<NSString *, NSNumber *> *changes,
                     log_user("[DAEMONS] Disabling %lu, enabling %lu daemon(s)…\n",
                              (unsigned long)off, (unsigned long)(snapshot.count - off));
                     ok = launchd_disabled_apply(snapshot);
+                    NSString *otaErr = darksword_ota_last_error();
                     message = ok ? @"Saved. Restart the device to apply."
-                                 : @"disabled.plist could not be written. Check the log.";
+                                 : (otaErr.length ? [NSString stringWithFormat:@"disabled.plist could not be written: %@", otaErr]
+                                                  : @"disabled.plist could not be written. Check the log.");
                     log_user("%s %s\n", ok ? "[OK]" : "[FAIL]", message.UTF8String);
                 }
             } @finally {
@@ -8557,7 +9102,7 @@ static void settings_supervision_async(int op, BOOL allowFullExploit,
             message = @"Another action is already running. Try again when it has finished.";
         } else {
             @try {
-                BOOL ready = (op < 0) ? settings_ensure_kexploit_for_read()
+                BOOL ready = (op < 0) ? settings_root_file_access_ready(allowFullExploit, &message)
                                       : settings_daemons_kernel_ready(allowFullExploit, &message);
                 if (!ready) {
                     if (!message) message = @"Kernel access isn't active. Run the chain first, then try again.";
@@ -8598,7 +9143,7 @@ void settings_kernel_file_tool_async(const char *tag, BOOL allowFullExploit,
             message = @"Another action is already running. Try again when it has finished.";
         } else {
             @try {
-                if (settings_daemons_kernel_ready(allowFullExploit, &message)) {
+                if (settings_root_file_access_ready(allowFullExploit, &message)) {
                     ok = work(&message);
                 } else if (!message) {
                     message = @"Kernel access isn't active. Run the chain first, then try again.";
@@ -8611,8 +9156,10 @@ void settings_kernel_file_tool_async(const char *tag, BOOL allowFullExploit,
     });
 }
 
-// File work below /private/var/mobile. On iOS 27 that needs file access only
-// (utils/file_access.h); before it, kernel access like the tools above.
+// File work below /private/var/mobile. On iOS 27 try hotd0g first; if it
+// cannot open the files (wrong signature, missing carrier, service down),
+// fall back to the kernel/Terminus route. Before iOS 27 only kernel access
+// is used, like the tools above.
 void settings_mobile_file_tool_async(const char *tag, BOOL (^work)(NSString **message),
                                      void (^completion)(BOOL ok, NSString *message))
 {
@@ -8622,17 +9169,26 @@ void settings_mobile_file_tool_async(const char *tag, BOOL (^work)(NSString **me
     }
     NSString *name = [NSString stringWithUTF8String:tag ?: "Tool"];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        BOOL ok = NO;
-        NSString *message = nil;
         NSString *busy = [NSString stringWithFormat:@"[%@] Another action is already running.", name];
         if (!settings_try_claim_actions_lock(name.UTF8String, busy.UTF8String)) {
-            message = @"Another action is already running. Try again when it has finished.";
-        } else {
-            @try {
-                if (file_access_ensure(&message)) ok = work(&message);
-            } @finally {
-                settings_release_actions_lock();
-            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                completion(NO, @"Another action is already running. Try again when it has finished.");
+            });
+            return;
+        }
+        BOOL ok = NO, access = NO;
+        NSString *message = nil;
+        @try {
+            access = file_access_ensure(&message);
+            if (access) ok = work(&message);
+        } @finally {
+            settings_release_actions_lock();
+        }
+        if (!access) {
+            log_user("[%s] hotd0g file access failed: %s; trying Terminus as a last resort.\n",
+                     tag ?: "Tool", (message ?: @"unknown reason").UTF8String);
+            settings_kernel_file_tool_async(tag, NO, work, completion);
+            return;
         }
         dispatch_async(dispatch_get_main_queue(), ^{ completion(ok, message); });
     });
@@ -8643,6 +9199,8 @@ void settings_application_did_become_active(void)
     // Round 31: same reorder as will_enter_foreground — the gate re-open must
     // not depend on the UIApplicationState early return.
     g_app_in_background = 0;
+    g_terminus_app_inactive = 0;
+    settings_terminus_live_pump_refresh();
     // Round 35: refresh the activation settle window (covers launch, where
     // didBecomeActive fires without a prior willEnterForeground).
     g_activation_settle_until_ns = settings_settle_until_after_activation();
@@ -8675,6 +9233,9 @@ static BOOL settings_key_is_sbc(NSString *key)
            [key isEqualToString:kSettingsSBCDockIcons] ||
            [key isEqualToString:kSettingsSBCCols] ||
            [key isEqualToString:kSettingsSBCRows] ||
+           [key isEqualToString:kSettingsSBCLandscapeEnabled] ||
+           [key isEqualToString:kSettingsSBCLandscapeCols] ||
+           [key isEqualToString:kSettingsSBCLandscapeRows] ||
            [key isEqualToString:kSettingsSBCHideLabels] ||
            [key isEqualToString:kSettingsSBCDockLabels] ||
            [key isEqualToString:kSettingsSBCArrangePages] ||
@@ -8689,6 +9250,9 @@ static BOOL settings_key_is_sbc_configuration(NSString *key)
     return [key isEqualToString:kSettingsSBCDockIcons] ||
            [key isEqualToString:kSettingsSBCCols] ||
            [key isEqualToString:kSettingsSBCRows] ||
+           [key isEqualToString:kSettingsSBCLandscapeEnabled] ||
+           [key isEqualToString:kSettingsSBCLandscapeCols] ||
+           [key isEqualToString:kSettingsSBCLandscapeRows] ||
            [key isEqualToString:kSettingsSBCHideLabels] ||
            [key isEqualToString:kSettingsSBCDockLabels] ||
            [key isEqualToString:kSettingsSBCArrangePages] ||
@@ -8777,6 +9341,11 @@ static BOOL settings_key_is_floatingdock(NSString *key)
 static BOOL settings_key_is_lockedpreviews(NSString *key)
 {
     return [key isEqualToString:kSettingsLockedPreviewsEnabled];
+}
+
+static BOOL settings_key_is_carrieralias(NSString *key)
+{
+    return [key isEqualToString:kSettingsCarrierAliasEnabled];
 }
 
 static BOOL settings_key_is_autoclose(NSString *key)
@@ -9226,6 +9795,8 @@ static BOOL settings_key_is_dark_tweak(NSString *key)
     return [key isEqualToString:kSettingsDSDisableAppLibrary] ||
            [key isEqualToString:kSettingsDSDisableIconFlyIn] ||
            [key isEqualToString:kSettingsDSHideNewAppDots] ||
+           [key isEqualToString:kSettingsDSHideDockBackground] ||
+           [key isEqualToString:kSettingsDSHidePageDots] ||
            [key isEqualToString:kSettingsDSZeroWakeAnimation] ||
            [key isEqualToString:kSettingsDSZeroBacklightFade] ||
            [key isEqualToString:kSettingsDSDoubleTapToLock] ||
@@ -9324,7 +9895,7 @@ static void settings_schedule_live_apply_for_key(NSString *key)
                 // the tools may start one by themselves: never on A18/M4,
                 // where a run can reboot the device (settings_tool_may_run_exploit).
                 BOOL kernelReady = settings_ensure_kexploit_for_read();
-                if (!kernelReady && !settings_tool_may_run_exploit(NO)) {
+                if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(NO))) {
                     log_user("[LOCSIM] Target not refreshed: no saved kernel access. Run Exploit, then use Simulate Location.\n");
                     settings_post_actions_complete_async(NO, kSettingsFullExploitRequiredMessage);
                     settings_notify_package_queue_changed_async();
@@ -9392,6 +9963,36 @@ static void settings_schedule_live_apply_for_key(NSString *key)
                 });
             } else {
                 appswitchergrid_forget_remote_state();
+            }
+        }
+        return;
+    }
+
+    if (settings_key_is_carrieralias(key)) {
+        if ([d boolForKey:kSettingsCarrierAliasEnabled] && g_springboard_rc_ready) {
+            dispatch_async(dispatch_get_global_queue(0, 0), ^{
+                @synchronized (settings_rc_lock()) {
+                    if (settings_cleanup_in_progress() ||
+                        ![d boolForKey:kSettingsCarrierAliasEnabled] ||
+                        !g_springboard_rc_ready) return;
+                    bool ok = carrieralias_apply_in_session([d arrayForKey:kSettingsCarrierAliasRules]);
+                    settings_mark_tweak_applied(kSettingsCarrierAliasEnabled,
+                                                ok && [d boolForKey:kSettingsCarrierAliasEnabled]);
+                    printf("[SETTINGS] live Carrier Alias apply result=%d\n", ok);
+                }
+                settings_notify_package_queue_changed_async();
+            });
+        } else if (![d boolForKey:kSettingsCarrierAliasEnabled]) {
+            settings_mark_tweak_applied(kSettingsCarrierAliasEnabled, NO);
+            settings_notify_package_queue_changed_async();
+            if (g_springboard_rc_ready) {
+                dispatch_async(dispatch_get_global_queue(0, 0), ^{
+                    @synchronized (settings_rc_lock()) {
+                        if (g_springboard_rc_ready) carrieralias_stop_in_session();
+                    }
+                });
+            } else {
+                carrieralias_forget_remote_state();
             }
         }
         return;
@@ -9829,43 +10430,17 @@ void settings_register_defaults(void)
 {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults registerDefaults:@{
-        // pe_v1 (stored as 1) stays the default. pe_v2 looked better over 44
-        // fresh chain runs on iPhone17,2 / iOS 18.5 22F76 — 12/21 acquired
-        // against 10/23, 5/21 panics against 9/23 — but neither gap is
-        // significant (Fisher p=0.55 and p=0.34, confidence intervals almost
-        // fully overlapping), so there is no evidence to change what ships.
-        // What the logs do disprove is the old claim that pe_v2 has never
-        // acquired on A18: it did, 12 times. See kexploit_opa334.m.
-        // Must be spelled out as a registered default because reinstalling a
-        // sideloaded build wipes NSUserDefaults.
-        kSettingsA18ExploitPath:     @2,
-        // Off by default: baseline bulk-spray + forward-scan is the proven pe_v1
-        // path (~4/7). Interleave+reverse-scan (approach A) pins the find to the
-        // mapping tail but has not measured a better panic rate, so it is opt-in.
-        kSettingsA18Interleave:      @NO,
-        // A18 memory shaping mode: 0 = off (standard geometry, 1 GB window, no
-        // pin), 1 = dynamic (pin ~75% of live jetsam headroom, 4 MB window),
-        // 2 = fixed 3 GB. Default 2 -- this is the 1.5.5 geometry, which field
-        // data shows is markedly more reliable on A18/M4 (fewer aperture-panic
-        // reboots) than dynamic. Dynamic shipped as the 1.5.7 default and cut
-        // the success rate roughly in half on the devices we heard back from.
-        // A one-time migration below (settings_register_defaults) moves anyone
-        // still on dynamic -- including a 1.5.6 @YES that reads back as 1 -- to
-        // 3 GB, so updaters get the 1.5.5 behaviour too, not just fresh installs.
-        kSettingsA18MemoryShaping:   @2,
-        // Default OFF = 1.5.5 behaviour: pe_v1 grinds until it acquires. On caps
-        // the search at 4 passes and returns a clean retry instead of grinding,
-        // which can otherwise end in an aperture panic on a device that never
-        // lands the PCB.
-        kSettingsA18BoundedSearch:   @YES,
         kSettingsRemoteSettleMode:   @2,
-        kSettingsRunPatchSandboxExt: @NO,
+
         kSettingsKeepAlive:          @YES,
 
         kSettingsSBCEnabled:    @NO,
         kSettingsSBCDockIcons:  @(kSBCDefaultDockIcons),
         kSettingsSBCCols:       @(kSBCDefaultCols),
         kSettingsSBCRows:       @(kSBCDefaultRows),
+        kSettingsSBCLandscapeEnabled: @NO,
+        kSettingsSBCLandscapeCols: @(kSBCDefaultLandscapeCols),
+        kSettingsSBCLandscapeRows: @(kSBCDefaultLandscapeRows),
         kSettingsSBCHideLabels: @(kSBCDefaultHideLabels),
         kSettingsSBCDockLabels: @(kSBCDefaultDockLabels),
         kSettingsSBCArrangePages: @(kSBCDefaultArrangePages),
@@ -9881,6 +10456,8 @@ void settings_register_defaults(void)
         kSettingsDSDisableAppLibrary: @NO,
         kSettingsDSDisableIconFlyIn:  @NO,
         kSettingsDSHideNewAppDots:    @NO,
+        kSettingsDSHideDockBackground: @NO,
+        kSettingsDSHidePageDots: @NO,
         kSettingsDSZeroWakeAnimation: @NO,
         kSettingsDSZeroBacklightFade: @NO,
         kSettingsDSDoubleTapToLock:   @NO,
@@ -9986,6 +10563,8 @@ void settings_register_defaults(void)
         kSettingsFloatingDockEnabled: @NO,
         kSettingsLockedPreviewsEnabled: @NO,
         kSettingsSwitcherAutoCloseEnabled: @NO,
+        kSettingsCarrierAliasEnabled: @NO,
+        kSettingsCarrierAliasRules: @[],
         kSettingsSwitcherAutoCloseBundles: @"",
         kSettingsInstallRightAway: @YES,
 
@@ -9999,27 +10578,7 @@ void settings_register_defaults(void)
         kSettingsNanoMinPairingChipID: @(kNanoDefaultMinPairingChipID),
         kSettingsNanoMinQuickSwitch:   @(kNanoDefaultMinQuickSwitch),
     }];
-    // One-time: 1.5.7 shipped Dynamic (mode 1) as the shaping default, which
-    // pins a fraction of live jetsam headroom instead of the fixed 3 GB that
-    // 1.5.5 used. Field data showed the fixed 3 GB is markedly more reliable on
-    // A18/M4 (fewer aperture-panic reboots), so 3 GB is the default again. Move
-    // anyone still on Dynamic -- whether from the old registered default, from
-    // an unset key (a 1.5.5 updater), or from a 1.5.6 BOOL "on" that reads back
-    // as 1 -- onto 3 GB, once. An unset key now resolves to the @2 registration
-    // default, so only a persisted 1 trips this. An explicit Off (0) is a
-    // deliberate choice and is left alone, and because this is gated by a
-    // one-shot flag, a user who re-selects Dynamic afterwards keeps it.
-    static NSString * const kSettingsA18ShapeThreeGBMigration =
-        @"cyanide.a18shape.default3GB.v1";
-    if (![defaults boolForKey:kSettingsA18ShapeThreeGBMigration]) {
-        if ([defaults integerForKey:kSettingsA18MemoryShaping] == 1) {
-            [defaults setInteger:2 forKey:kSettingsA18MemoryShaping];
-            printf("[SETTINGS] A18 memory shaping migrated Dynamic -> 3 GB "
-                   "(1.5.5 default restored)\n");
-        }
-        [defaults setBool:YES forKey:kSettingsA18ShapeThreeGBMigration];
-        [defaults synchronize];
-    }
+
     // One-time on iOS 27: SpringBoard Tools isn't adapted to it yet, so turn
     // off a persisted "on". Turning it back on afterwards is respected.
     static NSString * const kSettingsSBToolsOffIOS27Migration =
@@ -10047,15 +10606,6 @@ void settings_register_defaults(void)
         }
         [defaults setBool:YES forKey:kSettingsDockPadSplitMigration];
         [defaults synchronize];
-    }
-    NSString *selectedDockBundle = [defaults stringForKey:kSettingsSBCDockAppBundleID];
-    if ([selectedDockBundle isEqualToString:kSBCLegacyDockAppBundleID]) {
-        [defaults setObject:kSBCDefaultDockAppBundleID
-                    forKey:kSettingsSBCDockAppBundleID];
-        [defaults synchronize];
-        printf("[SETTINGS] SBC Dock app migrated %s -> %s\n",
-               kSBCLegacyDockAppBundleID.UTF8String,
-               kSBCDefaultDockAppBundleID.UTF8String);
     }
     settings_purge_legacy_access_auth();
     repotweaks_seed_default_repos();
@@ -10194,19 +10744,29 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
         RPerfSnapshot runPerf0;
         r_perf_snapshot(&runPerf0);
         @try {
-            BOOL patchSandboxExt = [d boolForKey:kSettingsRunPatchSandboxExt];
+
             // Hidden validation hook for the iOS 27 Terminus backend. Passing
             // -TerminusSelfTest YES (and -AutoRunKexploit YES) through
             // `devicectl device process launch` acquires the primitive and
             // verifies the kernel base without applying any tweak.
             static BOOL g_terminusSelfTestConsumed = NO;
-            BOOL terminusSelfTest = [d boolForKey:@"TerminusSelfTest"] &&
+            BOOL terminusSelfTest = !terminus_backend_file_tools_only() &&
+                [d boolForKey:@"TerminusSelfTest"] &&
                                     !g_terminusSelfTestConsumed;
             BOOL runPowercuff = settings_enabled_tweak_should_run(d, kSettingsPowercuffEnabled, pendingOnly);
             // Removed after it was applied: put thermalmonitord back to "off".
             BOOL resetPowercuff = !runPowercuff && !ios27_unavailable_key(kSettingsPowercuffEnabled) &&
                                   ![d boolForKey:kSettingsPowercuffEnabled] &&
                                   [d stringForKey:kSettingsPowercuffAppliedLevel].length > 0;
+            // A restart already turned it off, so don't spend a connection on it.
+            NSString *powercuffBoot = [d stringForKey:kSettingsPowercuffAppliedBoot];
+            NSString *currentBoot = settings_boot_session_uuid();
+            if (resetPowercuff && powercuffBoot.length && currentBoot.length &&
+                ![powercuffBoot isEqualToString:currentBoot]) {
+                resetPowercuff = NO;
+                [d removeObjectForKey:kSettingsPowercuffAppliedLevel];
+                [d removeObjectForKey:kSettingsPowercuffAppliedBoot];
+            }
             // CarPlay without Siri is a manual tool: it patches the running
             // CarPlay process (it starts for each connection) only in a run
             // scoped to it (Settings button, Control Center, Shortcuts, link).
@@ -10241,6 +10801,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             BOOL runLockedPreviews = settings_enabled_tweak_should_run(d, kSettingsLockedPreviewsEnabled, springBoardPendingOnly);
             BOOL relockPreviews = !lockedPreviewsEnabled && lockedpreviews_relock_pending();
             BOOL runAutoClose = settings_enabled_tweak_should_run(d, kSettingsSwitcherAutoCloseEnabled, springBoardPendingOnly);
+            BOOL runCarrierAlias = settings_enabled_tweak_should_run(d, kSettingsCarrierAliasEnabled, springBoardPendingOnly);
             BOOL runThemer = settings_enabled_tweak_should_run(d, kSettingsThemerEnabled, springBoardPendingOnly);
             BOOL runSnowBoardLite = settings_enabled_tweak_should_run(d, kSettingsSnowBoardLiteEnabled, springBoardPendingOnly);
             BOOL runLiveWP = settings_enabled_tweak_should_run(d, kSettingsLiveWPEnabled, springBoardPendingOnly);
@@ -10271,18 +10832,38 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             BOOL cleanupDisabledSpringBoardTweaks = settings_disabled_applied_springboard_cleanup_needed(d);
             NSSet<NSString *> *scopedKeys = pendingOnly ? settings_run_only_keys() : nil;
             BOOL undoDarkTweaks = settings_dark_tweaks_undo_needed(d, scopedKeys);
-            BOOL needsSpringBoardWork = runSBTools || runSBC || runDarkTweaks || runStatBar || runNSBar || runNiceBarLite || runAxonLite || runGravityLite || runLayoutExtras || restoreLayoutExtras || runAppSwitcherGrid || runFloatingDock || runLockedPreviews || relockPreviews || runAutoClose || runThemer || runSnowBoardLite || runLiveWP || runStageStrip || runFastLockXLite || runQuickLoader || runRepoTweaks || cleanupDisabledSpringBoardTweaks || undoDarkTweaks;
+            // iOS 27: one connection per launch, to one process. A run for
+            // CarPlay or Powercuff alone leaves SpringBoard's leftovers for later.
+            BOOL oneConnection = TerminusDuoRemoteCallSupported();
+            if (oneConnection &&
+                (runCarPlaySiri ||
+                 [scopedKeys isEqualToSet:[NSSet setWithObject:kSettingsPowercuffEnabled]])) {
+                relockPreviews = NO;
+                restoreLayoutExtras = NO;
+                cleanupDisabledSpringBoardTweaks = NO;
+                undoDarkTweaks = NO;
+                forceSpringBoardRefresh = NO;
+                if (runCarPlaySiri) resetPowercuff = NO;
+            }
+            BOOL needsSpringBoardWork = runSBTools || runSBC || runDarkTweaks || runStatBar || runNSBar || runNiceBarLite || runAxonLite || runGravityLite || runLayoutExtras || restoreLayoutExtras || runAppSwitcherGrid || runFloatingDock || runLockedPreviews || relockPreviews || runAutoClose || runCarrierAlias || runThemer || runSnowBoardLite || runLiveWP || runStageStrip || runFastLockXLite || runQuickLoader || runRepoTweaks || cleanupDisabledSpringBoardTweaks || undoDarkTweaks;
             BOOL needsSpringBoard = needsSpringBoardWork || forceSpringBoardRefresh;
+            if (oneConnection && needsSpringBoard && (runPowercuff || resetPowercuff)) {
+                runPowercuff = NO;
+                resetPowercuff = NO;
+                [runWarnings addObject:@"Powercuff (close and reopen Cyanide, then apply it on its own)"];
+                log_user("[POWERCUFF] Powercuff can't share a run with Home Screen tweaks on iOS 27. "
+                         "Close Cyanide, open it again and apply Powercuff on its own.\n");
+            }
 
-            BOOL hasRunWork = patchSandboxExt || runPowercuff || resetPowercuff || runCarPlaySiri || needsSpringBoard || terminusSelfTest;
+            BOOL hasRunWork = runPowercuff || resetPowercuff || runCarPlaySiri || needsSpringBoard || terminusSelfTest;
             BOOL skipKernelForVPhoneSpringBoardOnly =
                 cyanide_vphone_debug_build() &&
                 needsSpringBoard &&
-                !patchSandboxExt &&
+
                 !runPowercuff && !resetPowercuff && !runCarPlaySiri;
             BOOL needsKernelPrimitiveStage = hasRunWork && !skipKernelForVPhoneSpringBoardOnly;
             NSUInteger total = needsKernelPrimitiveStage ? 1 : 0;
-            if (patchSandboxExt) total++;
+
             if (runPowercuff || resetPowercuff) total++;
             if (runCarPlaySiri) total++;
             if (needsSpringBoard) total++;
@@ -10303,6 +10884,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (runFloatingDock) total++;
             if (runLockedPreviews || relockPreviews) total++;
             if (runAutoClose) total++;
+            if (runCarrierAlias) total++;
             if (runStageStrip) total++;
             if (runFastLockXLite) total++;
             if (runQuickLoader) total++;
@@ -10325,6 +10907,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (runFloatingDock) [enabledTweaks addObject:@"ipad-dock"];
             if (runLockedPreviews) [enabledTweaks addObject:@"locked-previews"];
             if (runAutoClose) [enabledTweaks addObject:@"switcher-autoclose"];
+            if (runCarrierAlias) [enabledTweaks addObject:@"carrier-alias"];
             if (runGravityLite) [enabledTweaks addObject:[NSString stringWithFormat:@"gravity(%ld%%)", (long)[d integerForKey:kSettingsGravityLiteMagnitudePct]]];
             if (runCarPlaySiri) [enabledTweaks addObject:@"carplay-without-siri"];
             if (runPowercuff) [enabledTweaks addObject:[NSString stringWithFormat:@"power(%@)", [d stringForKey:kSettingsPowercuffLevel] ?: @"nominal"]];
@@ -10362,11 +10945,41 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                 return;
             }
 
+            if (needsSpringBoard && settings_springboard_session_blocked()) {
+                runCompletionMessage = settings_springboard_unsupported_message();
+                log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
+                return;
+            }
+            if ((runCarPlaySiri || runPowercuff || resetPowercuff) && settings_springboard_session_blocked()) {
+                runCompletionMessage = settings_springboard_unsupported_message();
+                log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
+                return;
+            }
+
+            // Before the kernel stage: nobody should wait for a run that ends here.
+            if (needsSpringBoard && !TerminusDuoGeneralSessionActive() &&
+                terminus_backend_needs_reopen()) {
+                runCompletionMessage = kSettingsRunNeedsReopenMessage;
+                log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
+                return;
+            }
+            if ((runCarPlaySiri || runPowercuff || resetPowercuff) &&
+                (terminus_backend_needs_reopen() ||
+                 (TerminusDuoRemoteCallSupported() && TerminusDuoGeneralSessionActive()))) {
+                runCompletionMessage = kSettingsRunNeedsReopenMessage;
+                log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
+                return;
+            }
+
             if (needsKernelPrimitiveStage) {
                 settings_progress(&step, total, "Racing kernel allocator for r/w primitives");
                 if (!settings_ensure_kexploit()) {
-                    runCompletionMessage = terminus_backend_needs_restart()
-                        ? kSettingsRunNeedsRestartMessage : kSettingsRunKRWFailedMessage;
+                    if (terminus_backend_kaslr_restart_required()) {
+                        runCompletionMessage = kSettingsRunKASLRFailedMessage;
+                    } else {
+                        runCompletionMessage = terminus_backend_needs_restart()
+                            ? kSettingsRunNeedsRestartMessage : kSettingsRunKRWFailedMessage;
+                    }
                     log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
                     return;
                 }
@@ -10381,6 +10994,22 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                 BOOL passed = (magic == 0x100000cfeedfacfULL);
                 log_user("[TERMINUS] self-test: base=%#llx magic=%#llx %s\n",
                          g_kernel_base, magic, passed ? "PASS" : "FAIL");
+                if (passed && [d boolForKey:@"TerminusLayoutSelfTest"]) {
+                    NSString *layoutError = nil;
+                    BOOL layoutPassed =
+                        TerminusDynamicLayoutSelfTest(&layoutError);
+                    if (layoutPassed) {
+                        log_user("[TERMINUS] layout self-test PASS\n");
+                    } else {
+                        log_user("[TERMINUS] layout self-test FAIL: %s\n",
+                                 layoutError.UTF8String ?: "unknown error");
+                    }
+                    runSucceeded = passed && layoutPassed;
+                    runCompletionMessage = layoutPassed ?
+                        @"Terminus dynamic layout test complete." :
+                        @"Terminus dynamic layout test failed.";
+                    return;
+                }
                 if (passed && [d boolForKey:@"TerminusPidHashSelfTest"]) {
                     // proc_find uses the hash descriptor at 0xfffffff00ada7058
                     // (not the separate struct-pid table at +0x68), and the
@@ -10595,29 +11224,6 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     runCompletionMessage = @"Terminus VM dump complete.";
                     return;
                 }
-                if (passed && [d boolForKey:@"TerminusOffsetProbe"]) {
-                    // Read-only on-device offset reporter. Builds a device /
-                    // profile / kernel-R/W / RemoteCall-offset report, echoes
-                    // it to the user log (copyable), and saves a shareable
-                    // copy under Documents for attaching to a Terminus PR.
-                    log_user("[TERMINUS] Offset probe: starting\n");
-                    NSString *savedPath = nil;
-                    NSString *report = TerminusProberRunAndSave(YES, &savedPath);
-                    for (NSString *reportLine in
-                         [report componentsSeparatedByString:@"\n"]) {
-                        log_user("%s\n", reportLine.UTF8String ?: "");
-                    }
-                    if (savedPath.length) {
-                        log_user("[TERMINUS] Offset probe report saved: %s\n",
-                                 savedPath.UTF8String);
-                    }
-                    runSucceeded = YES;
-                    runCompletionMessage = savedPath.length ?
-                        [NSString stringWithFormat:
-                            @"Terminus offset report saved to %@", savedPath] :
-                        @"Terminus offset report generated (see log).";
-                    return;
-                }
                 if (passed && [d boolForKey:@"TerminusDuoObjCTest"]) {
                     if (TerminusDuoRemoteCallSupported()) {
                         log_user("[TERMINUS] Duo r_* layer test: starting\n");
@@ -10754,15 +11360,40 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     remote_call_set_next_init_target_threads("SpringBoard", 1);
                     int rc = init_remote_call("SpringBoard", false);
                     uint64_t remotePid = 0;
+                    BOOL memoryPassed = YES;
+                    BOOL memoryTested = NO;
                     if (rc == 0) {
                         remotePid = do_remote_call_stable(5, "getpid",
                                                           0,0,0,0,0,0,0,0);
+                        // Opt-in extended check: exercise target malloc and the
+                        // iOS 27 tagged vm_map path for remote write/read/free.
+                        if ([d boolForKey:@"TerminusA13MemorySelfTest"]) {
+                            memoryTested = YES;
+                            memoryPassed = NO;
+                            uint64_t remoteBuf = do_remote_call_stable(5, "malloc",
+                                                                       0x40,0,0,0,0,0,0,0);
+                            if (remoteBuf) {
+                                uint8_t pattern[0x40], readback[0x40];
+                                memset(pattern, 0x5a, sizeof(pattern));
+                                memset(readback, 0, sizeof(readback));
+                                if (remote_write(remoteBuf, pattern, sizeof(pattern)) &&
+                                    remote_read(remoteBuf, readback, sizeof(readback)) &&
+                                    memcmp(pattern, readback, sizeof(readback)) == 0) {
+                                    memoryPassed = YES;
+                                }
+                                do_remote_call_stable(5, "free", remoteBuf,
+                                                      0,0,0,0,0,0,0);
+                            }
+                        }
                         destroy_remote_call();
                     }
                     remote_call_set_verbose(false);
-                    BOOL rcPassed = (rc == 0 && remotePid == sbPid && sbPid != 0);
-                    log_user("[TERMINUS] RemoteCall self-test: init=%d getpid=%#llx expected=%u %s\n",
-                             rc, remotePid, sbPid, rcPassed ? "PASS" : "FAIL");
+                    BOOL rcPassed = (rc == 0 && remotePid == sbPid && sbPid != 0 &&
+                                     memoryPassed);
+                    log_user("[TERMINUS] RemoteCall self-test: init=%d getpid=%#llx expected=%u memory=%s %s\n",
+                             rc, remotePid, sbPid,
+                             memoryTested ? (memoryPassed ? "PASS" : "FAIL") : "SKIP",
+                             rcPassed ? "PASS" : "FAIL");
                     passed = passed && rcPassed;
                 }
                 runSucceeded = passed;
@@ -10771,11 +11402,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                 return;
             }
 
-            if (patchSandboxExt) {
-                settings_progress(&step, total, "Patching sandbox-extension issue path");
-                escape_sbx_demo3();
-                log_user("[OK] Sandbox extension issue path patched.\n");
-            }
+
             if (runPowercuff || resetPowercuff) {
                 settings_progress(&step, total, resetPowercuff ? "Turning Powercuff off via thermalmonitord"
                                                                : "Applying Powercuff via thermalmonitord");
@@ -10795,6 +11422,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     if (ok) {
                         if ([lvl isEqualToString:@"off"]) [d removeObjectForKey:kSettingsPowercuffAppliedLevel];
                         else [d setObject:lvl forKey:kSettingsPowercuffAppliedLevel];
+                        [d setObject:settings_boot_session_uuid() forKey:kSettingsPowercuffAppliedBoot];
                     }
                     log_user("%s Powercuff %s through thermalmonitord (%s).\n",
                              ok ? "[OK]" : "[WARN]",
@@ -10829,23 +11457,14 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             }
 
             if (needsSpringBoard) {
-                // A fresh pe_v2 acquisition just wired/churned ~2 GB and hijacked
-                // launchd; the system is briefly loaded, which can make the
-                // SpringBoard EXC_GUARD hijack miss its trap window. Let it settle
-                // first. Recovery (parked) does no staging, so skip it there, and
-                // it's A18-only (pe_v1 stages little).
-                if (needsKernelPrimitiveStage &&
-                    !krw_persistence_is_recovered() &&
-                    settings_device_is_a18_above() &&
-                    [d integerForKey:kSettingsA18ExploitPath] != 1) {
-                    log_user("[SESSION] Cooling down after staging before opening SpringBoard...\n");
-                    usleep(2000000);   // 2s settle
-                }
+
                 @synchronized (settings_rc_lock()) {
                     NSString *sessionLost = nil;
                     settings_progress(&step, total, "Opening SpringBoard injection channel");
                     if (!settings_ensure_springboard_remote_call_locked()) {
-                        runCompletionMessage = terminus_backend_needs_restart()
+                        runCompletionMessage = terminus_backend_needs_reopen()
+                            ? kSettingsRunNeedsReopenMessage
+                            : terminus_backend_needs_restart()
                             ? kSettingsRunNeedsRestartMessage
                             : @"Failed: could not open the SpringBoard control session. Please try installing tweaks again.";
                         log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
@@ -11176,6 +11795,19 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         runCompletionMessage = sessionLost;
                         return;
                     }
+                    if (runCarrierAlias) {
+                        settings_progress(&step, total, "Setting carrier names");
+                        bool ok = carrieralias_apply_in_session([d arrayForKey:kSettingsCarrierAliasRules]);
+                        settings_mark_tweak_applied(kSettingsCarrierAliasEnabled,
+                                                    ok && [d boolForKey:kSettingsCarrierAliasEnabled]);
+                        printf("[SETTINGS] Carrier Alias result=%d\n", ok);
+                        if (!ok) [runWarnings addObject:@"Carrier Alias"];
+                    }
+
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runFastLockXLite) {
                         settings_progress(&step, total, "Enabling FastLockX Lite Always On");
                         FastLockXLiteConfig config = settings_fastlockx_lite_config_from_defaults(d, YES, YES);
@@ -11326,7 +11958,8 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     // relayout can't re-show them. On iOS 17 label visibility is
                     // per-SBIconView and recomputed each layout (issue #7); doing
                     // it here is the only point in the run after the final relayout.
-                    if ([d boolForKey:kSettingsSBCEnabled] && [d boolForKey:kSettingsSBCHideLabels]) {
+                    BOOL setLabels = settings_run_sets_icon_labels(springBoardPendingOnly ? settings_run_only_keys() : nil);
+                    if (setLabels && [d boolForKey:kSettingsSBCEnabled] && [d boolForKey:kSettingsSBCHideLabels]) {
                         // iOS 17: durably hide by repointing -[SBIconView
                         // _shouldShowLabel] at a NO-returning IMP, so every page
                         // (incl. off-screen ones rebuilt on swipe) drops its labels
@@ -11344,7 +11977,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         } else {
                             settings_mark_tweak_applied(kSettingsSBCHideLabels, YES);
                         }
-                    } else {
+                    } else if (setLabels) {
                         g_labels_live_stop_requested = 1;
                         sbcustomizer_restore_home_labels();
                         settings_mark_tweak_applied(kSettingsSBCHideLabels, NO);
@@ -11360,7 +11993,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     // point where every view that will exist is there. Applied
                     // in both directions so turning it back off restores the
                     // stock bare dock without needing a respring.
-                    if ([d boolForKey:kSettingsSBCEnabled]) {
+                    if (setLabels && [d boolForKey:kSettingsSBCEnabled]) {
                         BOOL wantDockLabels = [d boolForKey:kSettingsSBCDockLabels];
                         BOOL hidingLabels = [d boolForKey:kSettingsSBCHideLabels];
                         // Hide icon labels wins, on every version. iOS 17 leaves no
@@ -11482,7 +12115,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             // panics fire while the device sits idle minutes after this line.
             // Harmless if live tweaks keep running -- their next KRW access
             // re-arms the primitive, and the idle parker re-parks after quiet.
-            kexploit_krw_session_end_park();
+            kernel_session_finish_run();
             runSucceeded = YES;
             if (runWarnings.count) {
                 runPartial = YES;
@@ -11502,6 +12135,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             log_session_run_finished();
             __sync_lock_release(&g_settings_actions_running);
             settings_reconcile_applied_from_defaults();
+            if (g_app_in_background)
+                settings_arm_terminus_live_duo_session();
+            else
+                settings_terminus_live_pump_refresh();
             // Auto-retry: a clean KRW-acquire miss is fully re-entrant in the
             // same boot, so instead of reporting failure, re-enter the chain
             // until it lands or the attempt cap is hit. No completion posts
@@ -11587,6 +12224,12 @@ BOOL settings_run_in_flight(void)
     return g_settings_actions_running == kSettingsLockRun;
 }
 
+BOOL settings_action_in_flight(void)
+{
+    return g_settings_actions_running != kSettingsLockFree ||
+           settings_cleanup_in_progress();
+}
+
 void settings_rerun_last_actions(void)
 {
     // Same mode and scope as the last run.
@@ -11600,6 +12243,7 @@ typedef NS_ENUM(NSInteger, RootSection) {
     RootSectionChangelog = 0,
     RootSectionActions,
     RootSectionTweakBundles,
+    RootSectionOneTimeBundles,    // write a file or setting once; nothing to keep applied
     RootSectionInDev,
     RootSectionSystemBundles,
     RootSectionLara,              // tools ported from lara by rooootdev
@@ -11663,6 +12307,7 @@ static NSString *settings_pretty_date_for_iso(NSString *iso)
 {
     // Root bundle lists for the current table data pass (see tweakBundleRows).
     NSArray<NSDictionary *> *_cachedTweakBundleRows;
+    NSArray<NSDictionary *> *_cachedOneTimeBundleRows;
     NSArray<NSDictionary *> *_cachedSystemBundleRows;
     BOOL _bundleRowsExpiryScheduled;
 }
@@ -11685,6 +12330,7 @@ static NSString *settings_pretty_date_for_iso(NSString *iso)
 @property (nonatomic, strong) NSString *qlRawScript;
 @property (nonatomic, strong) NSMutableDictionary *qlValues;
 @property (nonatomic, strong) NSArray *qlParams;
+- (void)performOTAStatusReadOfferingRun:(BOOL)offerRun;
 @end
 
 // Keypad mock for the Passcode Style panel: draws the 3x4 Lock Screen gesture
@@ -12031,7 +12677,7 @@ static NSString * const kProcMgrAutoRefreshSecondsKey = @"procmgrAutoRefreshSeco
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.title = @"Process Viewer";
+    self.title = @"Kernel Viewer";
     self.allProcs = @[];
     self.procs = @[];
     self.filter = @"";
@@ -12161,9 +12807,8 @@ static NSString * const kProcMgrAutoRefreshSecondsKey = @"procmgrAutoRefreshSeco
     // Round 48: the pill floats at the TOP of the screen, above the process
     // count. The count is the nav-bar prompt ("N active · M suspended"); the
     // pill is hosted on the tab bar controller's view and pinned to its top
-    // safe area — the same spot and host as the existing refresh banner
-    // (MainTabBarController showRefreshBanner), so it sits over the top chrome
-    // (above the prompt/title), never over the list rows or the tab bar.
+    // safe area, so it sits over the top chrome (above the prompt/title),
+    // never over the list rows or the tab bar.
     // Round 47 history: round 46 pinned it to the tab bar's BOTTOM (overlapped
     // the tab buttons); round 47 moved it into the table view's top safe area
     // (below the prompt, over the stats header). Overlay with constraints, not
@@ -12200,9 +12845,9 @@ static NSString * const kProcMgrAutoRefreshSecondsKey = @"procmgrAutoRefreshSeco
     ]];
 
     // Host at the very top of the screen — the tab bar controller's view, so
-    // the pill floats above the nav-bar prompt (the process count), matching
-    // the refresh banner. Fall back to the nav/table view if there is no tab
-    // bar controller (defensive; the viewer always has one in practice).
+    // the pill floats above the nav-bar prompt (the process count). Fall back to
+    // the nav/table view if there is no tab bar controller (defensive; the
+    // viewer always has one in practice).
     UIView *host = self.tabBarController.view
                  ?: (self.navigationController.view ?: self.view);
     [host addSubview:pill];
@@ -12596,23 +13241,8 @@ static NSString *pm_chip_name(NSString *machine) {
 // block's authoritative re-check can reach it without duplicating logic.
 - (void)pm_presentKrwNotReadyUI
 {
-    // Detached-but-anchored (resting in launchd; reattach flapping or in
-    // progress) is NOT "gone": keep the current rows, show a neutral
-    // restoring state, and kick the silent restore — never empty the list
-    // or flash the arm cell for a transient (the "rearm during usage"
-    // complaint). Only genuinely-gone state falls through to the arm UI.
-    if (kexploit_krw_sockets_detached() &&
-        (krw_persistence_launchd_holds_krw() || krw_persistence_has_saved_recovery())) {
-        printf("[PROCMGR] refresh: skipped (KRW detached, anchored in "
-               "launchd — restoring)\n");
-        self.navigationItem.prompt = @"Restoring kernel access…";
-        [self.refreshControl endRefreshing];
-        // Round 8: routine restore must NOT flash "Arming kernel access…" —
-        // it goes through restoreKRWSilently (no arming state; the neutral
-        // prompt above stays). "Arming…" is reserved for an actual exploit.
-        if (!self.arming && !self.silentRestoring) [self restoreKRWSilently];
-        return;
-    }
+
+
     self.krwReady = NO;
     self.allProcs = @[];
     self.procs = @[];
@@ -12645,7 +13275,7 @@ static NSString *pm_chip_name(NSString *machine) {
         [self.refreshControl endRefreshing];
         return;
     }
-    // Round 7: NEVER call kexploit_krw_ready() on the main thread. It
+    // Round 7: NEVER call kernel_session_ready() on the main thread. It
     // serializes on krwReattachLock and can itself run bootstrap_look_up for
     // seconds — during arming, the background recovery holds that lock through
     // its retry/backoff loop, and the 1 s auto-refresh timer + viewWillAppear
@@ -12653,7 +13283,7 @@ static NSString *pm_chip_name(NSString *machine) {
     // bar unusable for seconds). Peek (atomic/cached state only, no lock, no
     // reattach); the background block below re-verifies authoritatively and
     // falls back to the not-ready UI if the session died in between.
-    if (!kexploit_krw_peek_live()) {
+    if (!kernel_session_peek_live()) {
         [self pm_presentKrwNotReadyUI];
         return;
     }
@@ -12697,7 +13327,7 @@ static NSString *pm_chip_name(NSString *machine) {
         // main-thread peek above can pass on a session that died microseconds
         // later, and the lazy reattach (bootstrap_look_up, seconds when
         // flapping) belongs here where blocking is harmless.
-        if (!kexploit_krw_ready()) {
+        if (!kernel_session_ready()) {
             printf("[PROCMGR] refresh: peek passed but authoritative check "
                    "failed — presenting not-ready UI\n");
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -12763,7 +13393,7 @@ static NSString *pm_chip_name(NSString *machine) {
             // after the app backgrounded. Every per-row stat below is a kernel
             // read; stop the pass and keep the previous snapshot instead.
             if (g_app_in_background != 0 || !settings_screen_awake_cached() ||
-                !kexploit_krw_session_active()) {
+                !kernel_session_active()) {
                 printf("[PROCMGR] refresh: aborted mid-pass at row %d/%d "
                        "(backgrounded or KRW detached)\n", i, n);
                 if (buf) free(buf);
@@ -12868,8 +13498,8 @@ static NSString *pm_chip_name(NSString *machine) {
         // after the idle worker notices — closing the window the viewer's steady
         // polling otherwise leaves open. (Detach-before-suspend still does the
         // real save; this just keeps the resting state safe in between.)
-        if (kexploit_krw_session_active() && !kexploit_krw_sockets_detached())
-            kexploit_krw_park_filter_safe();
+        if (kernel_session_active())
+            kernel_session_preserve();
         [rows sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
             return [a[@"pid"] compare:b[@"pid"]];
         }];
@@ -13021,7 +13651,7 @@ static NSString *pm_chip_name(NSString *machine) {
     }
 
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        // Recover parked KRW via the shared helper, NOT kexploit_opa334_recover_only()
+        // Recover parked KRW via the shared helper, NOT kernel_session_recover()
         // directly: the shared path sets g_kexploit_done (and notifies state). Without
         // it, g_kexploit_done stayed NO for a viewer session, and
         // settings_detach_krw_for_background() then silently returned at its
@@ -13038,13 +13668,13 @@ static NSString *pm_chip_name(NSString *machine) {
         // stale cross-boot save on attempt 1, so the predicate flips false and
         // we stop waiting (live 11.log: 18:26:27→35 burned 8 s delivering news
         // we already had). Each attempt runs the heavy NSUserDefaults recovery
-        // via settings_ensure_kexploit_for_read() → kexploit_opa334_recover_only()
+        // via settings_ensure_kexploit_for_read() → kernel_session_recover()
         // → krw_persistence_recover(), so the lazy-reattach escalation is
         // shared, not duplicated here. The in-flight flag (arming, or
         // silentRestoring on the round-8 routine-restore path) stays set
         // throughout, so a non-silent cell keeps showing "Arming kernel
         // access…" instead of flashing the alert during a flap.
-        BOOL ok = settings_ensure_kexploit_for_read() || kexploit_krw_ready();
+        BOOL ok = settings_ensure_kexploit_for_read() || kernel_session_ready();
         for (int attempt = 2; attempt <= 5 && !ok; attempt++) {
             if (!krw_persistence_has_saved_recovery()) {
                 printf("[PROCMGR] arm: no parked state exists — offering full "
@@ -13054,7 +13684,7 @@ static NSString *pm_chip_name(NSString *machine) {
             printf("[PROCMGR] arm: parked-state restore attempt %d/5 after flap\n",
                    attempt);
             [NSThread sleepForTimeInterval:2.0];
-            ok = settings_ensure_kexploit_for_read() || kexploit_krw_ready();
+            ok = settings_ensure_kexploit_for_read() || kernel_session_ready();
         }
         // Where a run can't reboot the device, just run it (A18/M4: the row
         // offers Run Exploit with the log instead).
@@ -13062,18 +13692,18 @@ static NSString *pm_chip_name(NSString *machine) {
             settings_try_claim_actions_lock("Process Viewer exploit",
                                             "[PROCMGR] Another action is running; try again when it has finished.")) {
             @try {
-                ok = settings_ensure_kexploit() && kexploit_krw_ready();
+                ok = settings_ensure_kexploit() && kernel_session_ready();
             } @finally {
                 settings_release_actions_lock();
             }
         }
         dispatch_async(dispatch_get_main_queue(), ^{
-            // Peek, don't kexploit_krw_ready(): this is the main thread, and
+            // Peek, don't kernel_session_ready(): this is the main thread, and
             // ready() can block on krwReattachLock behind a background recovery
             // for seconds (round 7 UI freeze). The reloadProcs below re-verifies
             // authoritatively on its background block, so a stale peek degrades
             // to the not-ready UI instead of a freeze.
-            if (ok && kexploit_krw_peek_live()) {
+            if (ok && kernel_session_peek_live()) {
                 self.arming = NO;
                 self.silentRestoring = NO;
                 [self reloadProcs];
@@ -13665,7 +14295,7 @@ static void pm_idle_disarm_schedule(void)
 // The destroy path needs live KRW (stub-page munmap + PAC re-sign), but at
 // terminate time the sockets are usually parked in launchd and lazy reattach
 // is SUPPRESSED while backgrounded/screen-off — force it. Called BEFORE
-// kexploit_terminal_cleanup() parks KRW. Runs off the main thread (the
+// kernel_session_shutdown() parks KRW. Runs off the main thread (the
 // terminate cleanup is dispatched to a background queue / runs in the
 // SIGTERM handler context).
 static void pm_teardown_fastkill_session_for_terminate(const char *reason)
@@ -13749,7 +14379,7 @@ static void pm_teardown_fastkill_session_for_terminate(const char *reason)
 
     printf("[PROCMGR] fastkill: tearing down warm session on %s — restoring "
            "launchd thread before KRW park\n", reason ?: "terminate");
-    BOOL krwUp = kexploit_krw_ready() || kexploit_krw_force_reattach_for_teardown();
+    BOOL krwUp = kernel_session_ready() || kernel_session_ready_for_teardown();
     if (krwUp) {
         [session destroyRemoteCall];   // symmetrical: restores the trojan thread
         printf("[PROCMGR] fastkill: warm session torn down on %s "
@@ -13802,9 +14432,8 @@ static void pm_teardown_fastkill_session_for_terminate(const char *reason)
 static int pm_launchd_session_ensure_locked(const char *what)
 {
     if (!terminus_backend_launchd_remote_call_supported()) {
-        printf("[PROCMGR] fastkill: %s refused — launchd RemoteCall is disabled "
-               "on this A13 target (arming launchd wedges a launchd thread and "
-               "panics the device); use the Duo SpringBoard path\n", what);
+        printf("[PROCMGR] fastkill: %s refused — launchd RemoteCall is off "
+               "on iOS 27; use the Duo SpringBoard path\n", what);
         return -7;
     }
     // Never warm while a previous session's teardown is still running outside
@@ -13833,7 +14462,7 @@ static int pm_launchd_session_ensure_locked(const char *what)
                "on a protocol park trap — a launchd thread is parked on its "
                "first port) — tearing it down with invariant repair and "
                "warming a fresh session\n");
-        if (kexploit_krw_ready()) [gPMKillSession destroyRemoteCall];
+        if (kernel_session_ready()) [gPMKillSession destroyRemoteCall];
         else                      [gPMKillSession abandonRemoteCall];
         gPMKillSession = nil;
     }
@@ -13953,7 +14582,7 @@ static BOOL pm_with_launchd_session(const char *what, NSString **errorOut,
                                     void (^block)(RemoteCallSession *session))
 {
     NSString *error = nil;
-    if (!kexploit_krw_ready()) error = @"Kernel access is not active. Run the chain first.";
+    if (!kernel_session_ready()) error = @"Kernel access is not active. Run the chain first.";
     else if (excport_gate_blocked()) error = @"Cyanide is not in the foreground.";
     else if (remote_call_helper_unaccounted_count() > 0)
         error = @"A kernel call is stuck from an earlier backgrounding. Restart Cyanide.";
@@ -13979,13 +14608,13 @@ static BOOL pm_with_launchd_session(const char *what, NSString **errorOut,
             g_pm_root_session_suspect = NO;
             block(gPMKillSession);
             ran = YES;
-            if (kexploit_krw_session_active() && !kexploit_krw_sockets_detached())
-                kexploit_krw_park_filter_safe();
+            if (kernel_session_active())
+                kernel_session_preserve();
             if ([gPMKillSession isAnomalous] || g_pm_root_session_suspect) {
                 printf("[FILES] root: launchd session %s — tearing it down\n",
                        g_pm_root_session_suspect ? "had a call that did not complete" : "ANOMALOUS");
                 g_pm_root_session_suspect = NO;
-                if (kexploit_krw_ready()) [gPMKillSession destroyRemoteCall];
+                if (kernel_session_ready()) [gPMKillSession destroyRemoteCall];
                 else                      [gPMKillSession abandonRemoteCall];
                 gPMKillSession = nil;
             }
@@ -14060,12 +14689,11 @@ bool terminus_backend_install_helper_with_handoff(bool handoff)
     if (terminus_backend_helper_waiting_for_self()) return true;
     if (!terminus_backend_target_supported()) return false;
     if (!terminus_backend_launchd_remote_call_supported()) {
-        printf("[TERMINUS] persistent helper disabled on this A13 target — "
-               "the legacy launchd RemoteCall path wedges launchd threads; "
+        printf("[TERMINUS] persistent helper is off on iOS 27; "
                "using the local Duo SpringBoard target session instead\n");
         return false;
     }
-    if (!kexploit_krw_ready()) return false;
+    if (!kernel_session_ready()) return false;
 
     NSString *executable = NSBundle.mainBundle.executablePath;
     NSString *home = NSHomeDirectory();
@@ -14231,9 +14859,281 @@ static NSDictionary *pm_root_entry_dict(NSString *name, const struct stat *lst,
     return d;
 }
 
+BOOL settings_root_browser_available(void)
+{
+    return !file_access_applies() || terminus_backend_target_supported();
+}
+
+// iOS 27 local root-token file access. Consumed Terminus root tokens lift the
+// app sandbox MAC for this process; Unix DAC still applies (we run as mobile,
+// uid 501), so root-only 0700 folders still fail with EACCES and say so.
+static BOOL pm_local_root_ensure_access(NSString **errorOut)
+{
+    if ([NSThread isMainThread]) {
+        if (errorOut) *errorOut = @"Root file access must not run on the main thread.";
+        return NO;
+    }
+    NSString *sbxErr = nil;
+    if (terminus_sbx_escape(&sbxErr)) return YES;
+    // Cached tokens for this boot are consumed inside terminus_sbx_escape
+    // without KRW. Only when that fails, try recovering live/parked KRW and
+    // retry once; browsing never starts a fresh exploit chain by itself.
+    if (settings_ensure_kexploit_for_read() && terminus_sbx_escape(&sbxErr)) return YES;
+    NSString *msg = sbxErr.length ? sbxErr
+        : @"Root sandbox access isn't open yet. Run Terminus from Home first.";
+    log_user("[FILES] root token access failed: %s\n", msg.UTF8String);
+    if (errorOut) *errorOut = msg;
+    return NO;
+}
+
+void settings_ensure_root_browser_async(UIViewController *presenter, void (^completion)(BOOL ready))
+{
+    __weak UIViewController *weakPresenter = presenter;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL ready = file_access_applies() && pm_local_root_ensure_access(NULL);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ready) { completion(YES); return; }
+            settings_ensure_explicit_krw_async(weakPresenter, @"Root Access", completion);
+        });
+    });
+}
+
+static NSString *pm_local_errno_text(const char *what, int err)
+{
+    return [NSString stringWithFormat:@"%s: %s", what, strerror(err > 0 ? err : EIO)];
+}
+
+static NSArray<NSDictionary *> *pm_local_root_list(NSString *path, BOOL *incompleteOut, NSString **errorOut)
+{
+    if (incompleteOut) *incompleteOut = NO;
+    if (!pm_root_path_ok(path)) {
+        if (errorOut) *errorOut = @"Path is not absolute or too long.";
+        return nil;
+    }
+    if (!pm_local_root_ensure_access(errorOut)) return nil;
+
+    struct stat lst, st; BOOL haveSt = NO;
+    if (lstat(path.fileSystemRepresentation, &lst) != 0) {
+        if (errorOut) *errorOut = pm_local_errno_text("lstat", errno);
+        return nil;
+    }
+    if (S_ISLNK(lst.st_mode)) haveSt = (stat(path.fileSystemRepresentation, &st) == 0);
+    if (!(S_ISDIR(lst.st_mode) || (S_ISLNK(lst.st_mode) && haveSt && S_ISDIR(st.st_mode)))) {
+        if (errorOut) *errorOut = @"Not a folder.";
+        return nil;
+    }
+    DIR *dir = opendir(path.fileSystemRepresentation);
+    if (!dir) {
+        int err = errno;
+        log_user("[FILES] root-token opendir %s failed errno=%d\n", path.fileSystemRepresentation, err);
+        NSString *text = pm_local_errno_text("opendir", err);
+        if (err == EACCES || err == EPERM)
+            text = [text stringByAppendingString:@" (sandbox is lifted; Unix owner permissions still block uid mobile)"];
+        if (errorOut) *errorOut = text;
+        return nil;
+    }
+    NSMutableArray *entries = [NSMutableArray array];
+    BOOL incomplete = NO;
+    for (;;) {
+        if (entries.count >= kPMRootMaxEntries) {
+            errno = 0;
+            struct dirent *more = readdir(dir);
+            incomplete = (more != NULL || errno != 0);
+            break;
+        }
+        errno = 0;
+        struct dirent *ent = readdir(dir);
+        if (!ent) { incomplete = (errno != 0); break; }
+        const char *cname = ent->d_name;
+        if (!cname || !strcmp(cname, ".") || !strcmp(cname, "..")) continue;
+        NSString *n = @(cname);
+        if (n.length == 0) continue;
+        NSString *full = [path stringByAppendingPathComponent:n];
+        struct stat el, es; BOOL eHave = NO; NSString *link = nil;
+        if (lstat(full.fileSystemRepresentation, &el) != 0) {
+            [entries addObject:@{ @"name": n, @"statFailed": @YES }];
+            continue;
+        }
+        if (S_ISLNK(el.st_mode)) {
+            eHave = (stat(full.fileSystemRepresentation, &es) == 0);
+            char lbuf[1024];
+            ssize_t ln = readlink(full.fileSystemRepresentation, lbuf, sizeof(lbuf) - 1);
+            if (ln > 0) { lbuf[ln] = 0; link = @(lbuf); }
+        }
+        [entries addObject:pm_root_entry_dict(n, &el, &es, eHave, link)];
+    }
+    closedir(dir);
+    if (incompleteOut) *incompleteOut = incomplete;
+    return entries;
+}
+
+static NSData *pm_local_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *truncatedOut, NSString **errorOut)
+{
+    if (truncatedOut) *truncatedOut = NO;
+    if (!pm_root_path_ok(path)) {
+        if (errorOut) *errorOut = @"Path is not absolute or too long.";
+        return nil;
+    }
+    if (!pm_local_root_ensure_access(errorOut)) return nil;
+
+    struct stat lst, st;
+    if (lstat(path.fileSystemRepresentation, &lst) != 0) {
+        if (errorOut) *errorOut = pm_local_errno_text("lstat", errno);
+        return nil;
+    }
+    BOOL okType = S_ISREG(lst.st_mode) ||
+        (S_ISLNK(lst.st_mode) && stat(path.fileSystemRepresentation, &st) == 0 && S_ISREG(st.st_mode));
+    if (!okType) {
+        if (errorOut) *errorOut = @"Only regular files can be read as root.";
+        return nil;
+    }
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        if (errorOut) *errorOut = pm_local_errno_text("open", errno);
+        return nil;
+    }
+    struct stat fst;
+    if (fstat(fd, &fst) != 0 || !S_ISREG(fst.st_mode)) {
+        close(fd);
+        if (errorOut) *errorOut = @"Only regular files can be read as root.";
+        return nil;
+    }
+#ifdef SF_DATALESS
+    if (fst.st_flags & SF_DATALESS) {
+        close(fd);
+        if (errorOut) *errorOut = @"This file is not downloaded from iCloud.";
+        return nil;
+    }
+#endif
+    const size_t chunk = 64 * 1024;
+    uint8_t *buf = malloc(chunk);
+    if (!buf) { close(fd); if (errorOut) *errorOut = @"Out of memory."; return nil; }
+    NSMutableData *acc = [NSMutableData data];
+    BOOL readOK = YES, truncated = NO;
+    NSString *error = nil;
+    while (acc.length < maxBytes) {
+        if (pm_root_should_stop()) { error = @"Stopped: Cyanide left the foreground."; readOK = NO; break; }
+        size_t want = MIN(chunk, maxBytes - acc.length);
+        ssize_t n = read(fd, buf, want);
+        if (n < 0) { error = pm_local_errno_text("read", errno); readOK = NO; break; }
+        if (n == 0) break;
+        [acc appendBytes:buf length:(NSUInteger)n];
+    }
+    if (readOK && acc.length >= maxBytes) {
+        ssize_t more = read(fd, buf, 1);
+        truncated = (more != 0);
+    }
+    free(buf);
+    close(fd);
+    if (!readOK) { if (errorOut) *errorOut = error; return nil; }
+    if (truncatedOut) *truncatedOut = truncated;
+    return acc;
+}
+
+// Removes installd's free-profile mark on a .app bundle directory. Root
+// sandbox tokens lift MAC; when the bundle is root-owned, uid/gid are widened
+// via the Terminus APFS inode helper for the one removexattr call and restored
+// immediately afterwards, verifying both owner and xattr removal with stat.
+static BOOL pm_local_root_remove_app_xattr(NSString *path, const char *name, NSString **errorOut)
+{
+    if (!pm_root_path_ok(path) || !name || !name[0] || strlen(name) >= 256) {
+        if (errorOut) *errorOut = @"Invalid path or attribute name.";
+        return NO;
+    }
+    NSString *standard = path.stringByStandardizingPath;
+    BOOL inBundles = [standard hasPrefix:@"/var/containers/Bundle/Application/"] ||
+                     [standard hasPrefix:@"/private/var/containers/Bundle/Application/"];
+    if (!inBundles || ![standard.pathExtension isEqualToString:@"app"]) {
+        if (errorOut) *errorOut = @"App Limit marks can only be removed on installed .app bundles.";
+        return NO;
+    }
+    if (!pm_local_root_ensure_access(errorOut)) return NO;
+
+    const char *cp = path.fileSystemRepresentation;
+    if (removexattr(cp, name, XATTR_NOFOLLOW) == 0 || errno == ENOATTR) return YES;
+    int origErr = errno;
+    // iOS 27: the broad /private/var token does not cover another app's bundle
+    // under Bundle/Application, so request a token for this exact bundle path.
+    if (origErr == EPERM) {
+        NSString *grantErr = nil;
+        bool granted = terminus_sbx_grant_path(cp, &grantErr);
+        if (granted && (removexattr(cp, name, XATTR_NOFOLLOW) == 0 || errno == ENOATTR)) return YES;
+        origErr = errno;
+        if (!granted) {
+            log_user("[LARA] per-path sandbox grant failed for %s: %s\n",
+                     cp, (grantErr ?: @"unknown").UTF8String);
+        } else {
+            log_user("[LARA] per-path sandbox grant issued but removexattr still failed errno=%d\n", origErr);
+        }
+    }
+
+    struct stat st;
+    if (lstat(cp, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        if (errorOut) *errorOut = pm_local_errno_text("removexattr", errno);
+        return NO;
+    }
+    log_user("[LARA] removexattr %s failed errno=%d flags=%#x; trying temporary owner/mode/flag widen\n",
+             cp, origErr, st.st_flags);
+
+    mode_t origPerm = st.st_mode & 07777;
+    const unsigned int origLockFlags =
+        (unsigned int)(st.st_flags & cy_lock_flags_mask());
+    BOOL modeWidened = NO, ownerWidened = NO;
+    BOOL chownedBack = YES, chmoddedBack = YES;
+    BOOL flagsCleared = YES, flagsRestored = YES;
+    unsigned int clearedFlags = 0;
+    int rc = -1, rmErr = 0;
+    if (st.st_uid != getuid()) {
+        if (terminus_apfs_chown(cp, getuid(), st.st_gid) != 0) {
+            if (errorOut) *errorOut = @"Could not temporarily grant access to the app bundle (APFS chown failed).";
+            return NO;
+        }
+        ownerWidened = YES;
+    }
+    if ((origPerm & S_IWUSR) == 0) {
+        if (terminus_apfs_chmod(cp, origPerm | S_IWUSR) == 0) modeWidened = YES;
+    }
+    if (origLockFlags != 0) {
+        flagsCleared = cy_clear_lock_flags(cp, &clearedFlags);
+        if (!flagsCleared) {
+            log_user("[LARA] removexattr %s could not clear lock flags %#x errno=%d\n",
+                     cp, origLockFlags, errno);
+        }
+    }
+    errno = 0;
+    rc = removexattr(cp, name, XATTR_NOFOLLOW);
+    rmErr = errno;
+    if (rc != 0 && rmErr == ENOATTR) rc = 0;
+
+    // Restore the lock flags while the bundle is still owned by this app; the
+    // owner widening above is what lets lchflags() set them again.
+    if (clearedFlags != 0)
+        flagsRestored = cy_restore_lock_flags(cp, clearedFlags);
+    if (modeWidened) chmoddedBack = (terminus_apfs_chmod(cp, origPerm) == 0);
+    if (ownerWidened) chownedBack = (terminus_apfs_chown(cp, st.st_uid, st.st_gid) == 0);
+
+    struct stat after;
+    BOOL attrsRestored = (lstat(cp, &after) == 0) &&
+        after.st_uid == st.st_uid && after.st_gid == st.st_gid &&
+        (after.st_mode & 07777) == origPerm &&
+        (after.st_flags & cy_lock_flags_mask()) == origLockFlags &&
+        chownedBack && chmoddedBack && flagsRestored;
+    BOOL gone = (getxattr(cp, name, NULL, 0, 0, XATTR_NOFOLLOW) < 0 && errno == ENOATTR);
+
+    log_user("[LARA] removexattr %s rc=%d attrsRestored=%d xattrGone=%d\n", cp, rc, attrsRestored, gone);
+    if (rc == 0 && gone && attrsRestored) return YES;
+    if (errorOut) *errorOut = attrsRestored
+        ? pm_local_errno_text("removexattr", rc == 0 ? ENOATTR : rmErr)
+        : @"The app bundle's owner/mode/flags could not be verified after the attempt; restart and check the log.";
+    return NO;
+}
+
 NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *incompleteOut, NSString **errorOut)
 {
-    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+    if (file_access_applies()) {
+        if (!terminus_backend_target_supported()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+        return pm_local_root_list(path, incompleteOut, errorOut);
+    }
     if (incompleteOut) *incompleteOut = NO;
     if (!pm_root_path_ok(path)) {
         if (errorOut) *errorOut = @"Path is not absolute or too long.";
@@ -14334,7 +15234,10 @@ NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *inco
 
 NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *truncatedOut, NSString **errorOut)
 {
-    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+    if (file_access_applies()) {
+        if (!terminus_backend_target_supported()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+        return pm_local_root_read_file(path, maxBytes, truncatedOut, errorOut);
+    }
     if (truncatedOut) *truncatedOut = NO;
     if (!pm_root_path_ok(path)) {
         if (errorOut) *errorOut = @"Path is not absolute or too long.";
@@ -14421,7 +15324,10 @@ NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *trunc
 // follows a symlink. A missing attribute counts as removed.
 BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **errorOut)
 {
-    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return NO; }
+    if (file_access_applies()) {
+        if (!terminus_backend_target_supported()) { if (errorOut) *errorOut = kPMRootUnavailable; return NO; }
+        return pm_local_root_remove_app_xattr(path, name, errorOut);
+    }
     if (!pm_root_path_ok(path) || !name || !name[0] || strlen(name) >= 256) {
         if (errorOut) *errorOut = @"Invalid path or attribute name.";
         return NO;
@@ -14564,8 +15470,8 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
            (unsigned long long)ms);
     // Park the RW filter right after our kernel accesses — same hygiene as the
     // reloadProcs poll — so the socket never rests armed between kills.
-    if (kexploit_krw_session_active() && !kexploit_krw_sockets_detached())
-        kexploit_krw_park_filter_safe();
+    if (kernel_session_active())
+        kernel_session_preserve();
 
     // Verdict with grace. The remote return slot is NOT proof (a wedged warm
     // session funnels into `return 0` inside RemoteCall.m), and kill() rc=0
@@ -14655,7 +15561,7 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
             printf("[PROCMGR] fastkill: session went ANOMALOUS during kill(%d) "
                    "(responder exited on a park trap) — tearing down instead "
                    "of keeping it warm\n", pid);
-            if (kexploit_krw_ready()) [gPMKillSession destroyRemoteCall];
+            if (kernel_session_ready()) [gPMKillSession destroyRemoteCall];
             else                      [gPMKillSession abandonRemoteCall];
             gPMKillSession = nil;
         }
@@ -14677,7 +15583,7 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
     }
     printf("[PROCMGR] fastkill: warm session suspect (rc=%d, pid %d alive) — "
            "tearing down and rebuilding once\n", (int)r, pid);
-    if (kexploit_krw_ready()) [gPMKillSession destroyRemoteCall];   // symmetrical
+    if (kernel_session_ready()) [gPMKillSession destroyRemoteCall];   // symmetrical
     else                     [gPMKillSession abandonRemoteCall];    // KRW down: no IPC
     gPMKillSession = nil;
     return [self pmForceKillViaLaunchdGated:pid expectedName:expectedName expectedKproc:expectedKproc
@@ -14701,7 +15607,7 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
     // stale behind a queued warm-up, and it fires for every dispatch including
     // the session-rebuild retry). One full proc-list walk (~2 kreads/proc)
     // saved per kill; fail-closed semantics unchanged.
-    if (!kexploit_krw_ready()) return -2;
+    if (!kernel_session_ready()) return -2;
     // Round 41: wait out the activation settle window BEFORE taking
     // pm_kill_lock. The round-39 wait lived inside pmForceKillViaLaunchdGated
     // — UNDER the lock — so one kill's multi-second settle usleep serialized
@@ -15235,15 +16141,38 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
         alertControllerWithTitle:title
                          message:message
                   preferredStyle:UIAlertControllerStyleAlert];
+    // Not respringing now, or leaving Cyanide with the question still open:
+    // give SpringBoard back.
+    __block id resignObserver = nil;
+    void (^stopObserving)(void) = ^{
+        if (resignObserver) [NSNotificationCenter.defaultCenter removeObserver:resignObserver];
+        resignObserver = nil;
+    };
+    resignObserver = [NSNotificationCenter.defaultCenter
+        addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue
+                usingBlock:^(NSNotification *note) {
+        stopObserving();
+        settings_close_springboard_session_async("left with the respring question open");
+    }];
     [ac addAction:[UIAlertAction actionWithTitle:@"Later"
                                            style:UIAlertActionStyleCancel
-                                         handler:nil]];
+                                         handler:^(UIAlertAction *_) {
+        stopObserving();
+        settings_close_springboard_session_async("respring later");
+    }]];
     __weak typeof(self) weakSelf = self;
     [ac addAction:[UIAlertAction actionWithTitle:@"Respring"
                                            style:UIAlertActionStyleDestructive
                                          handler:^(UIAlertAction *_) {
+        stopObserving();
         dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
+            // The connection may just be closing after a trip out of Cyanide.
+            BOOL claimed = NO;
+            for (int i = 0; i < 100 && !claimed; i++) {
+                claimed = !__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction);
+                if (!claimed) usleep(100000);
+            }
+            if (!claimed) {
                 printf("[SETTINGS] respring blocked: actions already running\n");
                 return;
             }
@@ -15266,10 +16195,149 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
     settings_present_controller(ac, self);
 }
 
+#pragma mark Parallax, AirDrop and Liquid Glass
+// Liquid Glass is off for now (CYANIDE_LIQUID_GLASS_AVAILABLE): only its entry
+// in Settings → One-Time Changes is left out, the code stays.
+
+// The switches on the Liquid Glass page only choose; Apply writes them.
+static NSString * const kGlassChoicePrefix = @"GlassChoice.";
+
+- (NSDictionary<NSString *, NSNumber *> *)glassChoicesAllOff:(BOOL)allOff
+{
+    NSMutableDictionary *choices = [NSMutableDictionary dictionary];
+    for (NSDictionary *row in self.liquidGlassRows) {
+        NSString *key = row[@"switch"];
+        if (key) choices[key] = @(!allOff && [NSUserDefaults.standardUserDefaults boolForKey:row[@"key"]]);
+    }
+    return choices;
+}
+
+- (void)showGlassChoices:(NSDictionary<NSString *, NSNumber *> *)choices
+{
+    for (NSString *key in choices)
+        [NSUserDefaults.standardUserDefaults setBool:choices[key].boolValue
+                                              forKey:[kGlassChoicePrefix stringByAppendingString:key]];
+    [self.tableView reloadData];
+}
+
+// File access is normally enough. A run is only offered when it wasn't.
+- (void)applySwitches:(NSDictionary<NSString *, NSNumber *> *)changes file:(CYSwitchFile)file
+                named:(NSString *)name message:(NSString *)message mayRun:(BOOL)mayRun
+{
+    settings_show_activity_progress(name, nil, 60.0);
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL ok = settings_apply_preference_switches(file, changes);
+        BOOL offerRun = !ok && mayRun && !terminus_sbx_is_escaped();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (offerRun) {
+                settings_ensure_explicit_krw_async(strongSelf, name, ^(BOOL ready) {
+                    if (ready) [weakSelf applySwitches:changes file:file named:name message:message mayRun:NO];
+                });
+                return;
+            }
+            if (!ok) {
+                settings_simple_alert(strongSelf, name, @"The file could not be written.");
+                return;
+            }
+            if (file == CYSwitchFileGlobal) [strongSelf presentRespringPromptWithTitle:name message:message];
+            else settings_simple_alert(strongSelf, name, message);
+        });
+    });
+}
+
+- (void)readSwitches:(NSArray<NSString *> *)keys file:(CYSwitchFile)file named:(NSString *)name
+              result:(NSString *(^)(NSDictionary<NSString *, NSNumber *> *values))result
+{
+    settings_show_activity_progress(name, @"Reading the current value…", 60.0);
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSDictionary *values = cy_switches_read(file, keys);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            settings_simple_alert(strongSelf, name, values ? result(values) : @"The file could not be read.");
+        });
+    });
+}
+
+- (void)runSwitchAction:(NSString *)action
+{
+    if ([action isEqualToString:@"parallax-off"])
+        [self applySwitches:@{ kCYSwitchNoParallax: @YES } file:CYSwitchFileGlobal named:@"Parallax"
+                    message:@"Parallax is turned off. Respring now to apply?" mayRun:YES];
+    else if ([action isEqualToString:@"parallax-restore"])
+        [self applySwitches:@{ kCYSwitchNoParallax: @NO } file:CYSwitchFileGlobal named:@"Parallax"
+                    message:@"Parallax is back to normal. Respring now to apply?" mayRun:YES];
+    else if ([action isEqualToString:@"parallax-read"])
+        [self readSwitches:@[ kCYSwitchNoParallax ] file:CYSwitchFileGlobal named:@"Parallax"
+                    result:^NSString *(NSDictionary *values) {
+            return [values[kCYSwitchNoParallax] boolValue] ? @"Parallax is turned off." : @"Parallax is on.";
+        }];
+    else if ([action isEqualToString:@"airdrop-unlimited"])
+        [self applySwitches:@{ kCYSwitchNoAirDropLimit: @YES } file:CYSwitchFileSharing named:@"AirDrop for Everyone"
+                    message:@"The 10-minute limit is removed. Now choose Everyone in the AirDrop settings." mayRun:YES];
+    else if ([action isEqualToString:@"airdrop-restore"])
+        [self applySwitches:@{ kCYSwitchNoAirDropLimit: @NO } file:CYSwitchFileSharing named:@"AirDrop for Everyone"
+                    message:@"The 10-minute limit is back. Check who can send to you in the AirDrop settings." mayRun:YES];
+    else if ([action isEqualToString:@"airdrop-read"])
+        [self readSwitches:@[ kCYSwitchNoAirDropLimit ] file:CYSwitchFileSharing named:@"AirDrop for Everyone"
+                    result:^NSString *(NSDictionary *values) {
+            return [values[kCYSwitchNoAirDropLimit] boolValue] ? @"The 10-minute limit is removed." : @"The 10-minute limit is active.";
+        }];
+    else if ([action isEqualToString:@"glass-apply"])
+        [self applySwitches:[self glassChoicesAllOff:NO] file:CYSwitchFileGlobal named:@"Liquid Glass"
+                    message:@"The glass settings are saved. Respring now to apply?" mayRun:YES];
+    else if ([action isEqualToString:@"glass-restore"]) {
+        NSDictionary *off = [self glassChoicesAllOff:YES];
+        [self showGlassChoices:off];
+        [self applySwitches:off file:CYSwitchFileGlobal named:@"Liquid Glass"
+                    message:@"The glass is back to normal. Respring now to apply?" mayRun:YES];
+    } else if ([action isEqualToString:@"glass-read"]) {
+        __weak typeof(self) weakSelf = self;
+        [self readSwitches:[self glassChoicesAllOff:YES].allKeys file:CYSwitchFileGlobal named:@"Liquid Glass"
+                    result:^NSString *(NSDictionary *values) {
+            [weakSelf showGlassChoices:values];
+            return @"The switches now show the saved settings.";
+        }];
+    }
+}
+
 - (void)runLockScreenDurationApply:(BOOL)remove
+{
+    __weak typeof(self) weakSelf = self;
+    if (file_access_applies()) {
+        // A run is only needed when this boot has no file access yet.
+        settings_show_activity_progress(@"Lock Screen Duration", nil, 60.0);
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL writable = cy_lock_duration_ready();
+            dispatch_async(dispatch_get_main_queue(), ^{
+                settings_remove_followup_progress();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                if (writable) { [strongSelf performLockScreenDurationApply:remove]; return; }
+                settings_ensure_explicit_krw_async(strongSelf, @"Lock Screen Duration", ^(BOOL ready) {
+                    if (ready) [weakSelf performLockScreenDurationApply:remove];
+                });
+            });
+        });
+        return;
+    }
+    settings_ensure_explicit_krw_async(self, @"Lock Screen Duration", ^(BOOL ready) {
+        if (ready) [weakSelf performLockScreenDurationApply:remove];
+    });
+}
+
+- (void)performLockScreenDurationApply:(BOOL)remove
 {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     long long seconds = remove ? 0 : settings_lock_duration_value(d);
+    if (file_access_applies()) settings_show_activity_progress(@"Lock Screen Duration", nil, 60.0);
+    else settings_show_springboard_progress(@"Lock Screen Duration");
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         log_user("[LSD] %s lock screen duration%s.\n",
@@ -15279,12 +16347,14 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
         printf("[SETTINGS] lock duration %s result=%d value=%lld\n",
                remove ? "remove" : "apply", ok, seconds);
         dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (!ok) {
                 UIAlertController *err = [UIAlertController
                     alertControllerWithTitle:@"Lock Screen Duration"
-                                     message:@"Could not write the setting. Run the chain first, then try again."
+                                     message:file_access_applies() ? @"The file could not be written."
+                                         : @"Could not write the setting. Run the chain first, then try again."
                               preferredStyle:UIAlertControllerStyleAlert];
                 [err addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
                 settings_present_controller(err, strongSelf);
@@ -15300,30 +16370,361 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 
 - (void)runLockScreenDurationRead
 {
+    settings_show_activity_progress(@"Lock Screen Duration", @"Reading the current value…", 60.0);
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        long long seconds = 0;
+        BOOL found = settings_read_lock_screen_duration_file(&seconds);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (found) {
+                [strongSelf showLockScreenDurationValue:seconds];
+                return;
+            }
+            settings_ensure_explicit_krw_async(strongSelf, @"Lock Screen Duration", ^(BOOL ready) {
+                if (ready) [weakSelf performLockScreenDurationRead];
+            });
+        });
+    });
+}
+
+- (void)performLockScreenDurationRead
+{
+    if (file_access_applies()) settings_show_activity_progress(@"Lock Screen Duration", nil, 60.0);
+    else settings_show_springboard_progress(@"Lock Screen Duration");
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         long long v = settings_read_lock_screen_duration();
         dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            [weakSelf showLockScreenDurationValue:v];
+        });
+    });
+}
+
+// Seconds, 0 for stock timing, or a sentinel of settings_read_lock_screen_duration().
+- (void)showLockScreenDurationValue:(long long)v
+{
+    NSString *msg;
+    if (v == -3)      msg = @"Another action is running. Try again in a moment.";
+    else if (v == -2) msg = @"Kernel access isn't active. Run the chain first, then try again.";
+    else if (v == -4) msg = @"The file could not be read.";
+    else if (v < 0)   msg = @"Could not read the value — the SpringBoard channel wasn't available.";
+    else if (v == 0)  msg = @"No floor is set — the lock screen uses stock timing.";
+    else              msg = [NSString stringWithFormat:
+        @"Configured floor: %lld seconds.\n\nThis is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes effect after a respring.", v];
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:@"Lock Screen Duration"
+                         message:msg
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    settings_present_controller(ac, self);
+}
+
+// Progress screen + on-screen result for the OTA write itself (same manual
+// completion path as Supervision). Never leave the user watching a silent tap.
+- (void)performOTAWrite:(BOOL)disable
+{
+    [self presentActivityLogWithCompletion:^{
+        log_user("[OTA] %s OTA updates…\n", disable ? "Disabling" : "Enabling");
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL ok = settings_apply_ota_disabled(disable);
+            NSString *message = ok
+                ? (disable
+                    ? @"OTA updates disabled. Reboot (or a userspace restart) is required for changes to take effect."
+                    : @"OTA updates enabled. Reboot (or a userspace restart) is required for changes to take effect.")
+                : @"Could not change OTA updates. Check the log above for [OTA], [SBX-T] and [APFS-T] lines.";
+            if (!ok && darksword_ota_last_error().length) {
+                message = [NSString stringWithFormat:@"OTA failed: %@", darksword_ota_last_error()];
+                log_user("%s\n", message.UTF8String);
+            }
+            printf("[SETTINGS] OTA %s result=%d\n", disable ? "disable" : "enable", ok);
+            settings_post_actions_complete_async(ok, message);
+        });
+    }];
+}
+
+// OTA Disable/Enable entry point. If KRW isn't already live/recoverable (or
+// served by the Terminus helper), ask before running a fresh chain, then show
+// the exploit log and only write after kernel access succeeded.
+- (void)runOTAAction:(BOOL)disable
+{
+    if (!settings_device_supported()) {
+        settings_simple_alert(self, @"OTA Updates", settings_unsupported_message());
+        return;
+    }
+    if (!daemon_catalog_ota_disable_supported()) {
+        settings_simple_alert(self, @"OTA Updates Unavailable",
+            @"This iOS version force-enables the Software Update daemons, so launchd starts them "
+            @"even when disabled.plist lists them. Disabling the other update labels cannot stop "
+            @"updates, so Cyanide does not offer this switch on this device.");
+        return;
+    }
+
+    BOOL isTerminus = terminus_backend_target_supported();
+    NSString *exploitTitle = isTerminus ? @"Run Terminus?" : @"Run Exploit?";
+    NSString *exploitButton = isTerminus ? @"Run Terminus" : @"Run Exploit";
+
+    __weak typeof(self) weakSelf = self;
+    settings_show_activity_progress(@"Preparing OTA Updates", @"Checking kernel access…", 30.0);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        // Recover a live/parked session or attach the helper only; never start
+        // a fresh kernel chain behind the user's back.
+        BOOL ready = settings_ensure_kexploit_for_read() && kernel_session_ready();
+        dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            NSString *msg;
-            if (v == -3)      msg = @"Another action is running. Try again in a moment.";
-            else if (v == -2) msg = @"Kernel access isn't active. Run the chain first, then try again.";
-            else if (v < 0)   msg = @"Could not read the value — the SpringBoard channel wasn't available.";
-            else if (v == 0)  msg = @"No floor is set — the lock screen uses stock timing.";
-            else              msg = [NSString stringWithFormat:
-                @"Configured floor: %lld seconds.\n\nThis is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes effect after a respring.", v];
-            UIAlertController *ac = [UIAlertController
-                alertControllerWithTitle:@"Lock Screen Duration"
-                                 message:msg
-                          preferredStyle:UIAlertControllerStyleAlert];
-            [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            if (!strongSelf) {
+                settings_remove_followup_progress();
+                return;
+            }
+            settings_remove_followup_progress();
+            if (ready) {
+                [strongSelf performOTAWrite:disable];
+                return;
+            }
+
+            NSString *message = [NSString stringWithFormat:
+                @"OTA Updates edits launchd's disabled.plist and needs kernel access, and there is no active session.\n\n"
+                @"%@ now? Only kernel access is acquired — no tweaks are applied. It can take a minute, and a failed run can restart the device.",
+                exploitButton];
+            UIAlertController *ac = [UIAlertController alertControllerWithTitle:exploitTitle
+                                                                        message:message
+                                                                 preferredStyle:UIAlertControllerStyleAlert];
+            [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            [ac addAction:[UIAlertAction actionWithTitle:exploitButton
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *_) {
+                __strong typeof(weakSelf) me = weakSelf;
+                if (!me) return;
+                settings_run_exploit_with_log_confirmed(me, @"OTA Updates", ^(BOOL exploitReady) {
+                    __strong typeof(weakSelf) inner = weakSelf;
+                    if (!inner) return;
+                    if (exploitReady) {
+                        [inner performOTAWrite:disable];
+                    } else {
+                        // Log screen stays open on failure so the reason is visible.
+                        log_user("[OTA] Kernel access was not acquired; disabled.plist was not changed. "
+                                 "Tap Disable or Enable OTA Updates again after a reboot if needed.\n");
+                    }
+                });
+            }]];
             settings_present_controller(ac, strongSelf);
         });
     });
 }
 
+- (void)runUpdateBlockAction:(NSString *)action
+{
+    __weak typeof(self) weakSelf = self;
+    if ([action isEqualToString:@"updates-read"]) {
+        [self readUpdateBlockOfferingRun:YES];
+        return;
+    }
+    if ([action isEqualToString:@"updates-notice"]) {
+        [self runUpdateNoticeRemoval];
+        return;
+    }
+    CYUpdateBlock level = [action isEqualToString:@"updates-block"] ? CYUpdateBlockAudience : CYUpdateBlockOff;
+    settings_ensure_explicit_krw_async(self, @"OTA Updates", ^(BOOL ready) {
+        if (!ready) return;
+        [weakSelf runOneShotTweakNamed:@"OTA Updates"
+                     promptsForRespring:NO
+                           successText:level == CYUpdateBlockOff
+                               ? @"Updates are allowed again. Restart the device to finish."
+                               : @"Updates are blocked after a restart. An update notice that is already shown can be cleared with Remove Update Notice."
+                                  work:^BOOL{
+            if (!settings_try_claim_actions_lock("OTA Updates", "[UPDATES] Another action is already running.")) return NO;
+            @try {
+                NSString *error = nil;
+                BOOL ok = cy_update_block_set(level, &error);
+                // Earlier versions listed the update services as off here. iOS
+                // ignores that, but the switch that undoes it is hidden.
+                if (level == CYUpdateBlockOff && darksword_ota_read_disabled() != 0 &&
+                    !darksword_ota_set_disabled(false)) {
+                    ok = NO;
+                    error = darksword_ota_last_error() ?: error;
+                }
+                NSString *noticeError = nil;
+                if ((ok || level == CYUpdateBlockOff) &&
+                    !cy_update_notices_set_hidden(level != CYUpdateBlockOff, &noticeError)) {
+                    ok = NO;
+                    error = error ?: noticeError;
+                }
+                if (!ok) log_user("[UPDATES] %s\n", (error ?: @"failed").UTF8String);
+                return ok;
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }];
+    });
+}
+
+- (void)runUpdateNoticeRemoval
+{
+    if (!cy_update_block_likely_active()) {
+        settings_simple_alert(self, @"Remove Update Notice",
+                              @"Block updates first. This action is only available while updates are blocked.");
+        return;
+    }
+    if (settings_springboard_session_blocked()) {
+        settings_simple_alert(self, @"Remove Update Notice", settings_springboard_unsupported_message());
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Remove Update Notice", ^(BOOL ready) {
+        if (ready) [weakSelf performUpdateNoticeRemoval];
+    });
+}
+
+- (void)performUpdateNoticeRemoval
+{
+    settings_show_springboard_progress(@"Remove Update Notice");
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CYUpdateNoticeClearResult result = {0};
+        BOOL ok = NO;
+        NSString *error = nil;
+        BOOL badgeWasSet = NO, badgeCleared = NO;
+        BOOL badgeOk = NO;
+        BOOL badgeWasSetBefore = NO;
+        BOOL badgeHandled = NO;
+        NSString *badgeError = nil;
+        NSString *refusal = nil;
+        BOOL busy = !settings_try_claim_actions_lock("Remove Update Notice",
+                                                     "[NOTICE] Another action is already running.");
+        if (!busy) {
+            @try {
+                if (!cy_update_block_effective_active()) {
+                    refusal = @"Block updates first. Remove Update Notice is only available while updates are blocked.";
+                } else {
+                    badgeWasSetBefore = cy_update_notice_badge_state();
+                    @synchronized (settings_rc_lock()) {
+                        if (settings_ensure_springboard_remote_call_locked()) {
+                            ok = cy_update_notice_clear_in_springboard(&result, &error);
+                            if (!settings_has_persistent_springboard_remote_call_user() && g_springboard_rc_ready)
+                                settings_destroy_springboard_remote_call_locked_internal_ex(
+                                    "Remove Update Notice done", YES, YES);
+                        } else {
+                            error = @"The SpringBoard channel couldn't be opened. Nothing was changed.";
+                        }
+                    }
+                    badgeOk = cy_update_notice_badge_clear(&badgeWasSet, &badgeCleared, &badgeError);
+                    if (!badgeOk) log_user("[NOTICE] Settings badge preference: %s\n",
+                                           (badgeError ?: @"failed").UTF8String);
+                    badgeHandled = badgeOk || result.badgeSwitchReset;
+                }
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }
+
+        NSString *message;
+        if (busy) {
+            message = @"Another action is running. Try again in a moment.";
+        } else if (refusal) {
+            message = refusal;
+        } else if (!ok || !badgeHandled) {
+            NSMutableString *text = [NSMutableString string];
+            if (!ok) [text appendString:error ?: @"The update message couldn't be removed."];
+            if (!badgeHandled) {
+                if (text.length) [text appendString:@" "];
+                [text appendString:badgeError ?: @"The Settings badge setting couldn't be cleared."];
+            }
+            message = text.length ? text : @"The update notice couldn't be removed. Check the log.";
+        } else {
+            NSMutableString *text = [NSMutableString string];
+            if (result.updateFollowUpsSeen > 0) {
+                [text appendFormat:@"Removed %d update message%s from Settings. ",
+                 result.updateFollowUpsCleared, result.updateFollowUpsCleared == 1 ? "" : "s"];
+            }
+            if (result.iconBadgeWasSet && result.iconBadgeCleared)
+                [text appendString:@"The Settings icon badge was cleared. "];
+            else if (badgeWasSetBefore && badgeHandled)
+                [text appendString:@"The Settings badge setting was cleared. "];
+            if (result.updateFollowUpsSeen > 0)
+                [text appendString:@"Open Settings again to see the change."];
+            message = text.length ? text : @"The update notice is clear.";
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            typeof(self) strongSelf = weakSelf;
+            if (strongSelf) settings_simple_alert(strongSelf, @"Remove Update Notice", message);
+        });
+    });
+}
+
+- (void)readUpdateBlockOfferingRun:(BOOL)offerRun
+{
+    settings_show_activity_progress(@"OTA Updates", @"Reading the current value…", 60.0);
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        (void)terminus_sbx_escape(nil);   // reuses this boot's access, if any
+        NSArray<NSString *> *files = cy_update_block_files();
+        CYUpdateBlock user = cy_update_block_read_file(files[0]), managed = cy_update_block_read_file(files[1]);
+        int services = settings_read_ota_status();   // > 0: turned off by an earlier version
+        printf("[UPDATES] status: user=%ld managed=%ld services=%d messages hidden=%d\n",
+               (long)user, (long)managed, services, cy_update_notices_hidden());
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            typeof(self) self = weakSelf;
+            if (!self) return;
+            NSMutableString *others = [NSMutableString string];
+            for (NSString *file in files) {
+                NSDictionary *settings = cy_update_block_other_settings(file);
+                for (NSString *key in [settings.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+                    printf("[UPDATES] %s: %s = %s\n", file.UTF8String, key.UTF8String, [settings[key] description].UTF8String);
+                    [others appendFormat:@"\n\n%@\n%@", key, settings[key]];
+                }
+            }
+            BOOL unreadable = user == CYUpdateBlockUnreadable || managed == CYUpdateBlockUnreadable || services == -2;
+            if (unreadable && offerRun) {
+                settings_ensure_explicit_krw_async(self, @"OTA Updates", ^(BOOL ready) {
+                    if (ready) [weakSelf readUpdateBlockOfferingRun:NO];
+                });
+                return;
+            }
+            NSString *message;
+            if (unreadable) message = @"The update settings can't be read. Check the log.";
+            else if (user != managed) message = @"Only one of the two settings files has the block, so iOS may have changed the other. "
+                                                @"Block updates again, or allow them.";
+            else if (user == CYUpdateBlockOff) message = @"Updates are not blocked.";
+            else message = user == CYUpdateBlockAudience
+                ? @"Updates are blocked. This works from the next restart on."
+                : @"Only the update addresses are blocked, which isn't enough on iOS 27. Tap Block Updates.";
+            if (services > 0 && !unreadable)
+                message = [message stringByAppendingString:@"\n\nAn earlier Cyanide version also listed update services as off. "
+                                                           @"iOS ignores that here. Allow Updates Again removes it."];
+            if (others.length)
+                message = [message stringByAppendingFormat:@"\n\nUpdate settings not made by Cyanide, for example by a beta profile or another update blocker:%@", others];
+            settings_simple_alert(self, @"OTA Updates", message);
+        });
+    });
+}
+
 - (void)runOTAStatusRead
+{
+    if (!daemon_catalog_ota_disable_supported()) {
+        settings_simple_alert(self, @"OTA Updates Unavailable",
+            @"This iOS version force-enables the Software Update daemons, so launchd starts them "
+            @"even when disabled.plist lists them. A disabled.plist entry would not tell you "
+            @"whether updates are blocked.");
+        return;
+    }
+    settings_show_activity_progress(@"Checking OTA status", @"Looking for kernel access…", 30.0);
+    // Try cached root tokens first. performOTAStatusRead offers a full run
+    // only when no sandbox access exists at all.
+    [self performOTAStatusRead];
+}
+
+- (void)performOTAStatusRead
+{
+    [self performOTAStatusReadOfferingRun:YES];
+}
+
+- (void)performOTAStatusReadOfferingRun:(BOOL)offerRun
 {
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
@@ -15331,10 +16732,21 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            // The preflight "Checking…" state or the post-run continuation
+            // overlay has done its job; the prompt or result alert comes next.
+            settings_remove_followup_progress();
+            if (st == -2 && offerRun) {
+                // Cached tokens/hotd0g and a live/parked session all failed.
+                // Ask for the usual Terminus run, then read once more.
+                settings_ensure_explicit_krw_async(strongSelf, @"OTA Updates", ^(BOOL ready) {
+                    if (ready) [weakSelf performOTAStatusReadOfferingRun:NO];
+                });
+                return;
+            }
             NSString *msg;
             if (st == -3)      msg = @"Another action is running. Try again in a moment.";
-            else if (st == -2) msg = @"Kernel access isn't active. Run the chain first, then try again.";
-            else if (st < 0)   msg = @"Could not read OTA status — filesystem access was denied.";
+            else if (st == -2) msg = @"Could not read OTA status — no filesystem access. Run Terminus, then try again.";
+            else if (st < 0)   msg = @"Could not read OTA status — disabled.plist is unreadable or corrupt.";
             else if (st == 0)  msg = @"OTA updates are ENABLED (stock). The update daemons are not blocked.";
             else if (st == 1)  msg = @"OTA updates are DISABLED. All update daemons are blocked in launchd.";
             else               msg = @"OTA updates are PARTIALLY disabled — some update daemons are blocked but not all. Tap “Disable OTA Updates” to finish.";
@@ -15350,10 +16762,24 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 
 - (void)runAutomationBannersOp:(SettingsAutomationBannersOp)op
 {
+    if (settings_springboard_session_blocked()) {
+        settings_simple_alert(self, @"Automation Banners", settings_springboard_unsupported_message());
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Automation Banners", ^(BOOL ready) {
+        if (ready) [weakSelf performAutomationBannersOp:op];
+    });
+}
+
+- (void)performAutomationBannersOp:(SettingsAutomationBannersOp)op
+{
+    settings_show_springboard_progress(@"Automation Banners");
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         long r = settings_automation_banners_action(op);
         dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
             NSString *msg;
@@ -15641,12 +17067,6 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 {
     BOOL autoRetryOn = [NSUserDefaults.standardUserDefaults boolForKey:kSettingsRunAutoRetry];
     NSArray<NSDictionary *> *rows = @[
-        @{ @"kind": @"a18path", @"key": kSettingsA18ExploitPath, @"a18Only": @YES, @"title": @"A18 exploit path" },
-        @{ @"key": kSettingsA18Interleave, @"peV1Only": @YES, @"a18Only": @YES, @"title": @"A18 interleaved search",
-           @"subtitle": @"Experimental. On interleaves the socket spray with search-mapping allocation and scans each mapping tail-first, aiming to find the PCB in fewer reads. Off uses the proven bulk-spray + forward-scan path. A18/M4 only; effective on the next fresh chain run." },
-        @{ @"kind": @"a18shape", @"key": kSettingsA18MemoryShaping, @"peV1Only": @YES, @"a18Only": @YES, @"title": @"A18 memory shaping" },
-        @{ @"key": kSettingsA18BoundedSearch, @"peV1Only": @YES, @"a18Only": @YES, @"title": @"A18 bounded search",
-           @"subtitle": @"On stops after 4 search passes and reports a clean retry instead of grinding — which can otherwise end in an aperture panic on a device that never lands the PCB. On (default) stops; Off (legacy, matches 1.5.5) grinds until the exploit acquires. A18/M4 only; effective on the next fresh chain run." },
         @{ @"key": kSettingsRunAutoRetry, @"title": @"Auto-retry failed chain runs",
            @"subtitle": @"On re-runs the chain automatically when the exploit misses, up to the attempt cap below — the progress screen just keeps spinning until it lands or the cap is hit. Never retries a wedged injection. Every attempt is an independent panic dice roll, so the cap bounds your exposure per tap." },
         @{ @"kind": @"stepper", @"key": kSettingsRunAutoRetryMaxAttempts, @"title": @"Auto-retry attempt cap",
@@ -15668,14 +17088,7 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"key": kSettingsKeepAlive,          @"title": @"Keep app alive in background",
            @"subtitle": @"Required for app-driven live tweaks to persist while minimized, including StatBar receiving fresh live data." },
     ];
-    // A18/M4-only options (exploit path, interleave, shaping, bounded) are
-    // meaningless on other hardware -- pe_v1 standard geometry always runs there.
-    // Hide them entirely off-family (A18/A18 Pro/M4 and above).
-    if (settings_device_is_a18_above()) return rows;
-    NSMutableArray<NSDictionary *> *filtered = [NSMutableArray array];
-    for (NSDictionary *r in rows)
-        if (![r[@"a18Only"] boolValue]) [filtered addObject:r];
-    return filtered;
+    return rows;
 }
 
 // The master enable / install-equivalent rows have been removed from each
@@ -15688,7 +17101,11 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     // follows the home screen, so offering the switch would promise something
     // the run will not do.
     BOOL hidingLabels = [NSUserDefaults.standardUserDefaults boolForKey:kSettingsSBCHideLabels];
-    return @[
+    BOOL pad = settings_home_screen_rotates();
+    BOOL ownLandscape = [NSUserDefaults.standardUserDefaults boolForKey:kSettingsSBCLandscapeEnabled];
+    NSMutableArray<NSDictionary *> *rows = [NSMutableArray array];
+    // An iPad's Dock sizes itself to its icons; there is nothing to set.
+    if (!pad) [rows addObjectsFromArray:@[
         @{ @"kind": @"stepper", @"key": kSettingsSBCDockIcons,  @"title": @"Dock icons", @"min": @4, @"max": @7, @"default": @(kSBCDefaultDockIcons) },
         @{ @"kind": @"toggle",  @"key": kSettingsSBCAutoDockApp, @"title": @"Auto-add selected app to Dock",
            @"subtitle": @"Moves the selected Home Screen app into a newly available Dock slot when SBCustomizer is applied." },
@@ -15696,8 +17113,20 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
            @"placeholder": kSBCDefaultDockAppBundleID,
            @"subtitle": @"Defaults to the Watusi WhatsApp duplicate." },
         @{ @"kind": @"button",  @"title": @"Choose Dock App…", @"action": @"sbc-dock-app-pick" },
+    ]];
+    [rows addObjectsFromArray:@[
         @{ @"kind": @"stepper", @"key": kSettingsSBCCols,       @"title": @"Home columns", @"min": @3, @"max": @7, @"default": @(kSBCDefaultCols) },
         @{ @"kind": @"stepper", @"key": kSettingsSBCRows,       @"title": @"Home rows", @"min": @4, @"max": @8, @"default": @(kSBCDefaultRows) },
+    ]];
+    if (pad) [rows addObjectsFromArray:@[
+        @{ @"kind": @"toggle",  @"key": kSettingsSBCLandscapeEnabled, @"title": @"Separate landscape grid",
+           @"subtitle": @"Off: landscape uses the portrait grid turned around." },
+        @{ @"kind": @"stepper", @"key": kSettingsSBCLandscapeCols, @"title": @"Landscape columns", @"min": @3, @"max": @10,
+           @"default": @(kSBCDefaultLandscapeCols), @"disabled": @(!ownLandscape) },
+        @{ @"kind": @"stepper", @"key": kSettingsSBCLandscapeRows, @"title": @"Landscape rows", @"min": @3, @"max": @8,
+           @"default": @(kSBCDefaultLandscapeRows), @"disabled": @(!ownLandscape) },
+    ]];
+    [rows addObjectsFromArray:@[
         @{ @"kind": @"toggle",  @"key": kSettingsSBCHideLabels, @"title": @"Hide icon labels" },
         @{ @"kind": @"toggle",  @"key": kSettingsSBCDockLabels, @"title": @"Show dock labels",
            @"disabled": @(hidingLabels),
@@ -15706,7 +17135,8 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         @{ @"kind": @"stepper", @"key": kSettingsSBCFirstPageIcons, @"title": @"First page icons", @"min": @12, @"max": @49, @"default": @(kSBCDefaultFirstPageIcons) },
         @{ @"kind": @"stepper", @"key": kSettingsSBCOtherPageIcons, @"title": @"Other page icons", @"min": @12, @"max": @49, @"default": @(kSBCDefaultOtherPageIcons) },
         @{ @"kind": @"button",  @"title": @"Reset to Defaults", @"action": @"sbc-reset" },
-    ];
+    ]];
+    return rows;
 }
 
 - (void)presentSBCDockAppPicker
@@ -15742,11 +17172,85 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 
 - (NSArray<NSDictionary *> *)otaRows
 {
+    // iOS 27 launchd ignores disabled.plist for jobs marked
+    // DisableAllowed=false (com.apple.mobile.softwareupdated and
+    // com.apple.OTATaskingAgent on the boards checked). The two remaining
+    // labels cannot stop updates while those run, so the switch would make
+    // a promise the OS ignores. Don't offer it there.
+    if (!daemon_catalog_ota_disable_supported()) {
+        if (!file_access_applies()) return @[];
+        // Blocks the downloads instead of the services (update_blocker.h).
+        NSMutableArray<NSDictionary *> *rows = [NSMutableArray arrayWithObject:
+            @{ @"kind": @"button", @"title": @"Block Updates", @"action": @"updates-block" }];
+        // Only offer notice removal while Cyanide's own block is in place.
+        // With updates allowed again, the update service can immediately
+        // repost the badge, and the SpringBoard path is not worth using there.
+        if (cy_update_block_likely_active())
+            [rows addObject:@{ @"kind": @"button", @"title": @"Remove Update Notice", @"action": @"updates-notice" }];
+        [rows addObjectsFromArray:@[
+            @{ @"kind": @"button", @"title": @"Allow Updates Again",  @"action": @"updates-allow" },
+            @{ @"kind": @"button", @"title": @"Read Current Status",  @"action": @"updates-read" },
+        ]];
+        return rows;
+    }
     return @[
         @{ @"kind": @"button", @"title": @"Disable OTA Updates" },
         @{ @"kind": @"button", @"title": @"Enable OTA Updates" },
         @{ @"kind": @"button", @"title": @"Read Current Status",
            @"requiresKRW": @YES },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)callRecordingSoundRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Silence Disclosure Sounds", @"action": @"callrec-silence", @"destructive": @YES },
+        @{ @"kind": @"button", @"title": @"Restore Original Sounds",   @"action": @"callrec-restore" },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)hideHomeBarRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Hide Home Bar",    @"action": @"homebar-hide" },
+        @{ @"kind": @"button", @"title": @"Restore Home Bar", @"action": @"homebar-restore" },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)parallaxRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Turn Off Parallax",  @"action": @"parallax-off" },
+        @{ @"kind": @"button", @"title": @"Restore Parallax",   @"action": @"parallax-restore" },
+        @{ @"kind": @"button", @"title": @"Read Current Value", @"action": @"parallax-read" },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)airDropRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Remove the 10-Minute Limit",  @"action": @"airdrop-unlimited" },
+        @{ @"kind": @"button", @"title": @"Restore the 10-Minute Limit", @"action": @"airdrop-restore" },
+        @{ @"kind": @"button", @"title": @"Read Current Value",          @"action": @"airdrop-read" },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)liquidGlassRows
+{
+    NSDictionary *(^choice)(NSString *, NSString *) = ^NSDictionary *(NSString *key, NSString *title) {
+        return @{ @"kind": @"toggle", @"switch": key, @"title": title,
+                  @"key": [kGlassChoicePrefix stringByAppendingString:key] };
+    };
+    return @[
+        choice(kCYSwitchNoDockHighlight,   @"Remove Dock Highlight"),
+        choice(kCYSwitchNoFolderHighlight, @"Remove Folder Highlights"),
+        choice(kCYSwitchNoWidgetHighlight, @"Remove Widget Highlights"),
+        choice(kCYSwitchNoGlassShadows,    @"Remove Glass Shadows"),
+        choice(kCYSwitchNoGlassDock,       @"Dock Without Glass"),
+        choice(kCYSwitchNoGlassLockScreen, @"Lock Screen Without Glass"),
+        @{ @"kind": @"button", @"title": @"Apply Glass Settings", @"action": @"glass-apply" },
+        @{ @"kind": @"button", @"title": @"Restore All Glass",    @"action": @"glass-restore" },
+        @{ @"kind": @"button", @"title": @"Read Current Value",   @"action": @"glass-read" },
     ];
 }
 
@@ -16329,6 +17833,39 @@ static const NSInteger kPasscodePreviewRow = 1;
     ];
 }
 
+- (NSArray<NSDictionary *> *)carrierAliasRows
+{
+    NSArray<NSDictionary *> *rules =
+        carrieralias_clean_rules([NSUserDefaults.standardUserDefaults arrayForKey:kSettingsCarrierAliasRules]);
+    NSMutableArray<NSString *> *lines = [NSMutableArray array];
+    for (NSDictionary *rule in rules)
+        [lines addObject:[NSString stringWithFormat:@"%@ → %@", rule[kCarrierAliasCarrier], rule[kCarrierAliasShown]]];
+    NSString *summary = rules.count == 0 ? @"No names set"
+        : rules.count == 1 ? @"1 name"
+        : [NSString stringWithFormat:@"%lu names", (unsigned long)rules.count];
+    return @[
+        @{ @"kind": @"info", @"title": summary,
+           @"subtitle": lines.count ? [lines componentsJoinedByString:@"\n"] : @"Choose what each carrier should be called." },
+        @{ @"kind": @"button", @"title": @"Edit Names…", @"action": @"carrieralias-edit" },
+    ];
+}
+
+- (void)presentCarrierAliasEditor
+{
+    __weak typeof(self) weakSelf = self;
+    CarrierAliasViewController *editor = [[CarrierAliasViewController alloc] initWithRules:
+        [NSUserDefaults.standardUserDefaults arrayForKey:kSettingsCarrierAliasRules]
+                                                                                  onChange:^(NSArray<NSDictionary *> *rules) {
+            [NSUserDefaults.standardUserDefaults setObject:rules forKey:kSettingsCarrierAliasRules];
+            // Applied right away if SpringBoard is reachable, else by the next run.
+            settings_mark_tweak_applied(kSettingsCarrierAliasEnabled, NO);
+            settings_schedule_live_apply_for_key(kSettingsCarrierAliasEnabled);
+            settings_notify_package_queue_changed_async();
+            [weakSelf.tableView reloadData];
+        }];
+    [self.navigationController pushViewController:editor animated:YES];
+}
+
 - (void)presentSwitcherAutoClosePicker
 {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
@@ -16387,14 +17924,21 @@ static const NSInteger kPasscodePreviewRow = 1;
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     NSMutableArray *out = [NSMutableArray array];
     if (section == SectionSBC) {
-        [out addObject:@{@"title": @"Dock icons",       @"value": [@([d integerForKey:kSettingsSBCDockIcons])  stringValue]}];
-        [out addObject:@{@"title": @"Auto-add Dock app", @"value": [d boolForKey:kSettingsSBCAutoDockApp] ? @"On" : @"Off"}];
-        if ([d boolForKey:kSettingsSBCAutoDockApp]) {
-            [out addObject:@{@"title": @"Selected Dock app",
-                             @"value": [d stringForKey:kSettingsSBCDockAppBundleID] ?: kSBCDefaultDockAppBundleID}];
+        BOOL pad = settings_home_screen_rotates();
+        if (!pad) {
+            [out addObject:@{@"title": @"Dock icons",       @"value": [@([d integerForKey:kSettingsSBCDockIcons])  stringValue]}];
+            [out addObject:@{@"title": @"Auto-add Dock app", @"value": [d boolForKey:kSettingsSBCAutoDockApp] ? @"On" : @"Off"}];
+            if ([d boolForKey:kSettingsSBCAutoDockApp]) {
+                [out addObject:@{@"title": @"Selected Dock app",
+                                 @"value": [d stringForKey:kSettingsSBCDockAppBundleID] ?: kSBCDefaultDockAppBundleID}];
+            }
         }
         [out addObject:@{@"title": @"Home columns",     @"value": [@([d integerForKey:kSettingsSBCCols])        stringValue]}];
         [out addObject:@{@"title": @"Home rows",        @"value": [@([d integerForKey:kSettingsSBCRows])        stringValue]}];
+        if (pad && [d boolForKey:kSettingsSBCLandscapeEnabled]) {
+            [out addObject:@{@"title": @"Landscape columns", @"value": [@([d integerForKey:kSettingsSBCLandscapeCols]) stringValue]}];
+            [out addObject:@{@"title": @"Landscape rows",    @"value": [@([d integerForKey:kSettingsSBCLandscapeRows]) stringValue]}];
+        }
         [out addObject:@{@"title": @"Hide icon labels", @"value": [d boolForKey:kSettingsSBCHideLabels] ? @"On" : @"Off"}];
         [out addObject:@{@"title": @"Arrange pages", @"value": [d boolForKey:kSettingsSBCArrangePages] ? @"On" : @"Off"}];
         if ([d boolForKey:kSettingsSBCArrangePages]) {
@@ -16517,7 +18061,13 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionSupervision: return self.supervisionRows;
         case SectionCarPlay: return self.carPlayRows;
         case SectionAutomationBanners: return self.automationBannersRows;
+        case SectionCallRecordingSound: return self.callRecordingSoundRows;
+        case SectionHideHomeBar: return self.hideHomeBarRows;
+        case SectionParallax: return self.parallaxRows;
+        case SectionAirDrop: return self.airDropRows;
+        case SectionLiquidGlass: return self.liquidGlassRows;
         case SectionSwitcherAutoClose: return self.switcherAutoCloseRows;
+        case SectionCarrierAlias: return self.carrierAliasRows;
         case SectionLiveWP: return self.liveWPRows;
         case SectionQuickLoader: return self.quickLoaderRows;
         case SectionRepoTweaks: return self.repoTweaksRows;
@@ -16547,6 +18097,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"App Switcher Grid",  @"icon": @"square.grid.2x2.fill",                @"color": [UIColor systemOrangeColor], @"section": @(SectionAppSwitcherGrid) },
         @{ @"title": @"iPad Dock",          @"icon": @"dock.rectangle",                      @"color": [UIColor systemBlueColor],   @"section": @(SectionFloatingDock) },
         @{ @"title": @"Auto-Close Switcher Cards", @"icon": @"rectangle.stack.badge.minus",  @"color": [UIColor systemRedColor],    @"section": @(SectionSwitcherAutoClose) },
+        @{ @"title": @"Carrier Alias",      @"icon": @"simcard.2",                           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarrierAlias) },
         @{ @"title": @"Location Simulator", @"icon": @"location.fill",                       @"color": [UIColor systemGreenColor],  @"section": @(SectionLocationSim) },
         @{ @"title": @"SnowBoard Lite",     @"icon": @"square.stack.3d.up.fill",             @"color": [UIColor systemCyanColor],   @"section": @(SectionSnowBoardLite) },
         @{ @"title": @"LiveWP",             @"icon": @"play.rectangle.fill",                 @"color": [UIColor systemPurpleColor], @"section": @(SectionLiveWP) },
@@ -16555,19 +18106,43 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"Powercuff",          @"icon": @"bolt.slash.fill",                     @"color": [UIColor systemOrangeColor], @"section": @(SectionPowercuff) },
         @{ @"title": @"Drag Coefficient",   @"icon": @"dial.medium.fill",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionDragCoefficient) },
         @{ @"title": @"Home Layout Extras", @"icon": @"square.dashed.inset.filled",          @"color": [UIColor systemPurpleColor], @"section": @(SectionLayoutExtras) },
-        @{ @"title": @"Lock Screen Duration", @"icon": @"lock.rectangle.on.rectangle",       @"color": [UIColor systemIndigoColor], @"section": @(SectionLockScreenDuration) },
-        @{ @"title": @"Passcode Style",     @"icon": @"circle.grid.3x3.fill",                @"color": [UIColor systemPinkColor],   @"section": @(SectionPasscodeTheme) },
     ];
 }
 
+- (NSArray<NSDictionary *> *)allOneTimeBundleRows
+{
+    NSArray<NSDictionary *> *rows = @[
+        @{ @"title": @"Lock Screen Duration", @"icon": @"lock.rectangle.on.rectangle",       @"color": [UIColor systemIndigoColor], @"section": @(SectionLockScreenDuration) },
+        @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
+        @{ @"title": @"Passcode Style",     @"icon": @"circle.grid.3x3.fill",                @"color": [UIColor systemPinkColor],   @"section": @(SectionPasscodeTheme) },
+        @{ @"title": @"OTA Updates",       @"icon": @"icloud.slash.fill",    @"color": [UIColor systemGrayColor],   @"section": @(SectionOTA) },
+        @{ @"title": @"Watch Pairing",     @"icon": @"applewatch.radiowaves.left.and.right", @"color": [UIColor systemPurpleColor], @"section": @(SectionNanoRegistry) },
+        @{ @"title": @"Call Recording Sound", @"icon": @"speaker.slash.fill",               @"color": [UIColor systemRedColor],    @"section": @(SectionCallRecordingSound) },
+        @{ @"title": @"Hide Home Bar",      @"icon": @"line.3.horizontal",                   @"color": [UIColor systemGrayColor],   @"section": @(SectionHideHomeBar) },
+    ];
+    if (!file_access_applies()) return rows;   // settings that only iOS 27 is known to read
+    return [rows arrayByAddingObjectsFromArray:@[
+        @{ @"title": @"Parallax",             @"icon": @"move.3d",           @"color": [UIColor systemIndigoColor], @"section": @(SectionParallax) },
+        @{ @"title": @"AirDrop for Everyone", @"icon": @"dot.radiowaves.left.and.right", @"color": [UIColor systemBlueColor], @"section": @(SectionAirDrop) },
+#if CYANIDE_LIQUID_GLASS_AVAILABLE
+        @{ @"title": @"Liquid Glass",         @"icon": @"drop.fill",         @"color": [UIColor systemCyanColor],   @"section": @(SectionLiquidGlass) },
+#endif
+    ]];
+}
+
 UIViewController *settings_make_process_viewer(void)
+{
+    return [[CyanideProcessViewerController alloc] initWithStyle:UITableViewStylePlain];
+}
+
+UIViewController *settings_make_kernel_process_viewer(void)
 {
     return [[ProcessManagerViewController alloc] initWithStyle:UITableViewStylePlain];
 }
 
 UIViewController *settings_make_file_browser(void)
 {
-    return [[FileBrowserViewController alloc] initWithPath:settings_file_browser_start_path()];
+    return [[FileBrowserViewController alloc] initWithPath:@"/"];
 }
 
 UIViewController *settings_make_daemons_viewer(void)
@@ -16579,21 +18154,28 @@ UIViewController *settings_make_daemons_viewer(void)
 // drops the MTE tag on iPhone18,x and newer and panicked the kernel (Kernel
 // tag check fault, Cyanide-terminus issue #1). They now use kptr_strip(),
 // which keeps the tag, but that is not yet confirmed on an MTE device. Until
-// it is, hide them there. Set to YES once Process Viewer, File Browser,
-// Daemon Manager, System Info and Cache Cleaner run clean on an iPhone 17 Pro
-// Max.
+// it is, hide them there. Process Viewer itself is userspace-only; only its
+// Kernel Viewer action needs the exploit and is gated here. Set to YES once
+// Kernel Viewer, File Browser, Daemon Manager, System Info and Cache Cleaner
+// run clean on an iPhone 17 Pro Max.
 static const BOOL kKernelToolsVerifiedOnMTE = NO;
+
+BOOL settings_kernel_process_viewer_available(void)
+{
+    if (ios27_unavailable_tool(@"kernelprocmgr")) return NO;
+    return kKernelToolsVerifiedOnMTE || !gKernelUsesMTE;
+}
 
 static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 {
-    // On iOS 27 neither reads kernel memory itself.
-    if (file_access_applies() && [@[ @"filebrowser", @"sysinfo" ] containsObject:row[@"custom"] ?: @""]) return NO;
+    // On iOS 27 none of them walks the process list; they use root tokens.
+    if (file_access_applies() && [@[ @"filebrowser", @"sysinfo", @"daemons", @"cleaner" ] containsObject:row[@"custom"] ?: @""]) return NO;
     if (kKernelToolsVerifiedOnMTE || !gKernelUsesMTE) return NO;
     if (ios27_unavailable_tool(row[@"custom"])) return NO;   // shown, but disabled
     static NSSet<NSString *> *tools;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        tools = [NSSet setWithArray:@[ @"procmgr", @"filebrowser", @"daemons",
+        tools = [NSSet setWithArray:@[ @"filebrowser", @"daemons",
                                        @"sysinfo", @"cleaner" ]];
     });
     NSString *custom = row[@"custom"];
@@ -16613,11 +18195,8 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 - (NSArray<NSDictionary *> *)allSystemBundleRowsUnfiltered
 {
     return @[
-        @{ @"title": @"OTA Updates",       @"icon": @"icloud.slash.fill",    @"color": [UIColor systemGrayColor],   @"section": @(SectionOTA) },
         @{ @"title": @"Supervision",       @"icon": @"building.2.fill",      @"color": [UIColor systemIndigoColor], @"section": @(SectionSupervision) },
         @{ @"title": @"CarPlay without Siri", @"icon": @"car.fill",           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarPlay) },
-        @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
-        @{ @"title": @"Watch Pairing",     @"icon": @"applewatch.radiowaves.left.and.right", @"color": [UIColor systemPurpleColor], @"section": @(SectionNanoRegistry) },
         // Process Viewer: shipped in 1.7.0 after the rounds 23–42 stability work
         // (launchd-hijack ABBA avoidance, tro-dance helper liveness, safe-detach
         // drains) — no longer WIP.
@@ -16625,7 +18204,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         @{ @"title": @"File Browser",      @"icon": @"folder.fill", @"color": [UIColor systemBlueColor], @"section": @(-1), @"custom": @"filebrowser" },
         @{ @"title": @"Daemon Manager",    @"icon": @"gearshape.2.fill", @"color": [UIColor systemTealColor], @"section": @(-1), @"custom": @"daemons" },
         @{ @"title": @"System Info",       @"icon": @"info.circle.fill", @"color": [UIColor systemGreenColor], @"section": @(-1), @"custom": @"sysinfo" },
-        @{ @"title": @"Cache Cleaner",     @"icon": @"trash.fill", @"color": [UIColor systemCyanColor], @"section": @(-1), @"custom": @"cleaner" },
+        @{ @"title": file_access_applies() ? @"System Cleanup" : @"Cache Cleaner", @"icon": @"trash.fill", @"color": [UIColor systemCyanColor], @"section": @(-1), @"custom": @"cleaner" },
     ];
 }
 
@@ -16677,7 +18256,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
     return out;
 }
 
-// The two root lists are asked for by every data-source call (row counts,
+// The root lists are asked for by every data-source call (row counts,
 // section titles, header heights and each cell), and each answer used to
 // rebuild the row model of every detail page to decide which bundles to show:
 // about 25 full rebuilds for one reload of the root screen. They are now built
@@ -16687,6 +18266,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 - (void)invalidateBundleRowsCache
 {
     _cachedTweakBundleRows = nil;
+    _cachedOneTimeBundleRows = nil;
     _cachedSystemBundleRows = nil;
 }
 
@@ -16713,6 +18293,16 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
     return _cachedTweakBundleRows;
 }
 
+- (NSArray<NSDictionary *> *)oneTimeBundleRows
+{
+    if (!NSThread.isMainThread) return [self filterBundles:[self allOneTimeBundleRows]];
+    if (!_cachedOneTimeBundleRows) {
+        _cachedOneTimeBundleRows = [self filterBundles:[self allOneTimeBundleRows]];
+        [self scheduleBundleRowsCacheExpiry];
+    }
+    return _cachedOneTimeBundleRows;
+}
+
 - (NSArray<NSDictionary *> *)systemBundleRows
 {
     if (!NSThread.isMainThread) return [self filterBundles:[self allSystemBundleRows]];
@@ -16726,6 +18316,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 - (NSArray<NSDictionary *> *)bundleRowsForRootSection:(RootSection)section
 {
     if (section == RootSectionTweakBundles)  return self.tweakBundleRows;
+    if (section == RootSectionOneTimeBundles) return self.oneTimeBundleRows;
     if (section == RootSectionInDev)        return self.inDevBundleRows;
     if (section == RootSectionSystemBundles) return self.systemBundleRows;
     return @[];
@@ -16751,11 +18342,9 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
             return self.changelogExpanded ? n + 2 : 1;
         }
         case RootSectionActions:
-            // One extra "Terminus Offset Probe" action on the iOS 27 (Terminus)
-            // era only; the DarkSword-era builds (iOS 17-26) do not show it.
-            return ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion
-                        >= 27) ? 6 : 5;
+            return 5;
         case RootSectionTweakBundles:   return (NSInteger)self.tweakBundleRows.count;
+        case RootSectionOneTimeBundles: return (NSInteger)self.oneTimeBundleRows.count;
         case RootSectionInDev:         return (NSInteger)self.inDevBundleRows.count;
         case RootSectionSystemBundles:  return (NSInteger)self.systemBundleRows.count;
         case RootSectionLara:           return settings_device_supported() ? (NSInteger)self.laraRows.count : 0;
@@ -16773,6 +18362,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         case RootSectionChangelog:      return self.changelogExpanded ? @"What's New" : nil;
         case RootSectionActions:        return @"Quick Actions";
         case RootSectionTweakBundles:   return self.tweakBundleRows.count   > 0 ? @"Tweaks" : nil;
+        case RootSectionOneTimeBundles: return self.oneTimeBundleRows.count > 0 ? @"One-Time Changes" : nil;
         case RootSectionInDev:         return self.inDevBundleRows.count   > 0 ? @"In Development" : nil;
         case RootSectionSystemBundles:  return self.systemBundleRows.count  > 0 ? @"System" : nil;
         case RootSectionLara:           return settings_device_supported() ? @"Lara" : nil;
@@ -16791,6 +18381,9 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     if (!self.detailMode) {
+        if ((RootSection)section == RootSectionOneTimeBundles && self.oneTimeBundleRows.count > 0) {
+            return @"These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.";
+        }
         if ((RootSection)section == RootSectionInDev && self.inDevBundleRows.count > 0) {
             return @"These entries are not installable because they do not work yet. They remain visible so the unfinished settings/source paths are discoverable for anyone who wants to continue them.";
         }
@@ -16798,7 +18391,11 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
     }
     NSInteger s = self.underlyingSection;
     if (s == SectionLaunch) {
-        return @"kexploit_opa334 runs once per app lifetime. Keep Alive applies only while Cyanide is minimized; an App Switcher kill still terminates the process.";
+        return @"Terminus kernel access starts when you choose Run. Keep Alive applies only while Cyanide is minimized; an App Switcher kill still terminates the process.";
+    }
+    if (s == SectionSBC && settings_home_screen_rotates()) {
+        return [NSString stringWithFormat:@"A page holds as many icons as the portrait grid. If the landscape grid has fewer places, the last icons on a full page only appear in portrait. The iPad's Dock sizes itself. Page defaults are %ld icons on page one and %ld on later pages.",
+                (long)kSBCDefaultFirstPageIcons, (long)kSBCDefaultOtherPageIcons];
     }
     if (s == SectionSBC) {
         return [NSString stringWithFormat:@"Stock iOS defaults: dock %ld, columns %ld, rows %ld. The optional Dock app move runs after Dock expansion and before page arrangement; the Watusi WhatsApp duplicate is the initial selection. Page defaults are %ld icons on page one and %ld on later pages.",
@@ -16820,6 +18417,11 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
             return @"Adds extra padding and icon scaling on top of the stock home/dock layout. New apps and pages use it too. Icons keep their proportions; padding moves them closer together, so with a lot of padding also lower the icon scale. Widgets keep their size. Hit Run to apply; values aren't persisted across respring.";
         }
         return @"Adds extra padding and per-icon scaling on top of the stock home/dock layout. Defaults are zero padding and 100% scale (no change). Toggle Enable on and hit Run to apply; values aren't persisted across respring.";
+    }
+    if (s == SectionCarrierAlias) {
+        return @"Shows your own names for your carriers. A name follows the carrier, not the SIM slot, so it stays right when eSIMs trade places. "
+               @"Only the label changes; service and signal are untouched.\n\n"
+               @"Run Cyanide after changing a name, and keep it open with the screen on until the run finishes. A respring brings the real names back until the next run, and so can turning an eSIM off and on.";
     }
     if (s == SectionSwitcherAutoClose) {
         return @"When one of these apps quits, SpringBoard removes its App Switcher card, as if you had swiped it away. "
@@ -16854,15 +18456,64 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"(\"Notify When Run\", errors). Show Automation Banners turns them back on. "
                @"Run the chain at least once first so kernel access is active.";
     }
+    if (s == SectionCallRecordingSound) {
+        return @"Replaces the sounds iOS plays when a call recording starts and stops with silent ones. "
+               @"The change is written right away and stays after respring and reboot, though it may need one of them to take effect. "
+               @"Cyanide saves the originals in its own storage first; tap Restore Original Sounds before removing Cyanide, "
+               @"because the saved originals go with it.\n\n"
+               @"These sounds may be legally required where you or the other people on the call are. "
+               @"You are responsible for how you use this, at your own risk.\n\n"
+               @"Credits: YangJiiii (@duongduong0908) for EnsWilde and Disable Call Recording, "
+               @"@Little_34306 for the original concept, Cyanide port by zeroxjf.";
+    }
+    if (s == SectionParallax) {
+        return @"Stops the wallpaper and icons from moving when you tilt the phone. It needs a respring to show, "
+               @"and stays after respring and reboot until you restore it.\n\nCredits: Facet by huamidev, Nugget by leminlimez.";
+    }
+    if (s == SectionAirDrop) {
+        return @"iOS turns AirDrop's Everyone option off again after 10 minutes. This removes that limit. It works without a "
+               @"respring and stays after a reboot. Afterwards, choose Everyone in Settings › General › AirDrop.\n\n"
+               @"Anyone nearby can then send you AirDrop requests at any time, so go back to Contacts Only when you don't need it.\n\n"
+               @"Credits: Facet by huamidev, Nugget by leminlimez.";
+    }
+    if (s == SectionLiquidGlass) {
+        return @"Choose what to remove, then tap Apply. Highlights are the bright edges around the glass. It needs a respring to show, "
+               @"and stays after respring and reboot until you restore it. Apps keep their glass.\n\n"
+               @"Credits: Facet by huamidev, Nugget by leminlimez.";
+    }
+    if (s == SectionHideHomeBar) {
+        return @"Hides the bar at the bottom of the screen. It needs a respring to show, "
+               @"and lasts until the next reboot. Restore Home Bar brings it back after another respring.\n\n"
+               @"The respring also removes tweaks that are applied in memory, so hide the bar first and apply those afterwards.\n\n"
+               @"Credits: C4ndyF1sh/ZeroCalories for the home bar target, jailbreakdotparty/dirtyZero for the "
+               @"page-zeroing idea, Cyanide port by zeroxjf.";
+    }
     if (s == SectionOTA) {
+        if (!daemon_catalog_ota_disable_supported() && file_access_applies()) {
+            return @"This iOS version keeps its update services running, so Cyanide can't turn them off. "
+                   @"Block Updates makes them look for updates in the wrong place instead, "
+                   @"and turns off new update messages and badges. One that is already shown in the Settings app can stay.\n\n"
+                   @"Restart afterwards. Software Update then can't check for updates. The block can also "
+                   @"stop other Apple downloads, such as fonts or Siri voices, until you allow updates again.\n\n"
+                   @"Allow Updates Again puts the previous settings back, also after a restart. Use it before you remove Cyanide.\n\n"
+                   @"Credits: forcequitOS for Stasis, ichitaso for OTADisabler.";
+        }
+        if (!daemon_catalog_ota_disable_supported()) {
+            return @"This iOS version force-enables the Software Update daemons "
+                   @"(DisableAllowed=false in the board's jetsam properties), so launchd starts "
+                   @"them even when disabled.plist lists them. Disabling the other update labels "
+                   @"cannot stop updates. Cyanide does not offer this switch on this device.";
+        }
         return @"Blocks or restores the launchd jobs that run over-the-air system updates. "
                @"Tap Disable OTA Updates to block them or Enable OTA Updates to restore them — "
                @"like Lock Screen Duration these are manual actions, written immediately with no "
                @"Run or Apply step, and the state persists across reboots. Read Current Status "
                @"reports whether the update daemons are currently blocked. "
-               @"Run the chain at least once first so kernel access is active. "
+               @"If kernel access isn't active yet, Cyanide asks before running Terminus "
+               @"and shows the exploit log and OTA progress. "
                @"Edits launchd disabled.plist; a reboot or userspace restart is required for "
-               @"changes to take effect.";
+               @"changes to take effect. A failed or partial write can affect which system "
+               @"services start, so use this at your own risk.";
     }
     if (s == SectionNanoRegistry) {
         return @"Changes the watchOS pairing range saved on this iPhone.\n\n"
@@ -16871,6 +18522,8 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"99 raises the watchOS pairing ceiling. 23 keeps the generation-23 setup protocol accepted. "
                @"10 and 6 leave the legacy chip and multi-watch floors at their normal values.\n\n"
                @"Apple Watch Ultra 3 cannot pair on iOS versions below 26 at this time.\n\n"
+               @"This edits a system pairing file; Cyanide saves a .cyanide.bak backup beside it. "
+               @"The edit can fail or only partly apply, so use it at your own risk. "
                @"Respring or reboot after applying before you try to pair.";
     }
     if (s == SectionPowercuff) {
@@ -16913,7 +18566,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return @"Video wallpaper ported from d1y/cyanide-ios. Select an MP4, MOV, or M4V; Cyanide copies it into Documents/LiveWP and plays it in SpringBoard while the RemoteCall session stays alive.";
     }
     if (s == SectionPasscodeTheme) {
-        return @"Replaces the Lock Screen keypad artwork with a style you import here. Every write is verified, and each keypad original is saved before the first change so Restore Original Digits can put the stock art back. Run the chain at least once first so kernel access is active. Lock and unlock (or respring) to see the change; touch and hold Import Originals to erase the saved originals.";
+        return @"Replaces the Lock Screen keypad artwork with a style you import here. Every write is verified, and each keypad original is saved before the first change so Restore Original Digits can put the stock art back. Run the chain at least once first so kernel access is active. Lock and unlock (or respring) to see the change; touch and hold Import Originals to erase the saved originals. Reinstalling Cyanide also deletes them, so export them first.\n\nCredits: ruter and neonmodder123 (Lara), leonardob8777-bit (Eagle), Cyanide port by FleetingDreamso.";
     }
     return nil;
 }
@@ -16924,6 +18577,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         if ((RootSection)section == RootSectionWarning) return CGFLOAT_MIN;
         if ((RootSection)section == RootSectionChangelog     && settings_changelog_entries().count == 0) return CGFLOAT_MIN;
         if ((RootSection)section == RootSectionTweakBundles  && self.tweakBundleRows.count  == 0) return CGFLOAT_MIN;
+        if ((RootSection)section == RootSectionOneTimeBundles && self.oneTimeBundleRows.count == 0) return CGFLOAT_MIN;
         if ((RootSection)section == RootSectionInDev        && self.inDevBundleRows.count  == 0) return CGFLOAT_MIN;
         if ((RootSection)section == RootSectionSystemBundles && self.systemBundleRows.count == 0) return CGFLOAT_MIN;
         if ((RootSection)section == RootSectionLara && !settings_device_supported()) return CGFLOAT_MIN;
@@ -17196,7 +18850,7 @@ static NSString *settings_bundle_row_unavailable(NSDictionary *row)
 
 - (void)openReleasesPage
 {
-    NSURL *url = [NSURL URLWithString:@"https://github.com/kolbicz/cyanide/releases"];
+    NSURL *url = [NSURL URLWithString:@"https://github.com/kolbicz/Cyanide-terminus/releases"];
     if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 }
 
@@ -17811,7 +19465,7 @@ static NSString *settings_bundle_row_unavailable(NSDictionary *row)
                                                 style:(apply ? UIAlertActionStyleDefault : UIAlertActionStyleDestructive)
                                               handler:^(UIAlertAction *a) {
         (void)a;
-        [self performPasscodeThemeApply:apply];
+        [self requestPasscodeThemeApply:apply];
     }]];
     [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:confirm animated:YES completion:nil];
@@ -17868,6 +19522,33 @@ static NSString *settings_bundle_row_unavailable(NSDictionary *row)
     };
 
     [self presentActivityLogWithCompletion:startAction];
+}
+
+// On iOS 27 try hotd0g before asking for Terminus. If hotd0g cannot open the
+// keypad cache, a live session's root tokens are still tried first; a fresh
+// run is only offered when neither route works. pt_prepare_sandbox() then
+// reuses whichever access was obtained.
+- (void)requestPasscodeThemeApply:(BOOL)apply
+{
+    if (!file_access_applies()) {
+        [self performPasscodeThemeApply:apply];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL ready = file_access_ensure(nil);
+        if (!ready && !terminus_sbx_is_escaped()) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                settings_ensure_explicit_krw_async(weakSelf, @"Passcode Style", ^(BOOL ok) {
+                    if (ok) [weakSelf performPasscodeThemeApply:apply];
+                });
+            });
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf performPasscodeThemeApply:apply];
+        });
+    });
 }
 
 - (void)presentLiveWPVideoPicker
@@ -19327,6 +21008,8 @@ void cyanide_present_contact(UIViewController *host)
                 break;
             case RootSectionTweakBundles:
                 return [self buildBundleCellWithRow:self.tweakBundleRows[indexPath.row] tableView:tableView];
+            case RootSectionOneTimeBundles:
+                return [self buildBundleCellWithRow:self.oneTimeBundleRows[indexPath.row] tableView:tableView];
             case RootSectionInDev:
                 return [self buildInDevCellWithRow:self.inDevBundleRows[indexPath.row] tableView:tableView];
             case RootSectionSystemBundles:
@@ -19423,15 +21106,6 @@ void cyanide_present_contact(UIViewController *host)
             symbol = @"arrow.down.circle.fill";
             color  = UIColor.systemBlueColor;
             cell.textLabel.text = @"Check for Updates";
-        } else {
-            // Row 5 (iOS 27 / Terminus era only -- see numberOfRowsInSection).
-            // Read-only device/profile/offset report for contributors.
-            rowEnabled = supported;
-            symbol = @"doc.text.magnifyingglass";
-            color  = UIColor.systemTealColor;
-            cell.textLabel.text = @"Terminus Offset Probe";
-            cell.detailTextLabel.text = supported ? @"Share a report for new-device support"
-                                                  : @"Unsupported device";
         }
 
         UIColor *effectiveColor = rowEnabled ? color : UIColor.tertiaryLabelColor;
@@ -19484,13 +21158,11 @@ void cyanide_present_contact(UIViewController *host)
         NSString *action = row[@"action"];
         if (indexPath.section == SectionNanoRegistry &&
             [action isEqualToString:@"nano-load"]) {
-            rowSupported = settings_nano_load_override_enabled();
+            rowSupported = file_access_applies() || settings_nano_load_override_enabled();
         }
-        // Read-only queries need a KRW session but must never start one --
-        // see settings_ensure_kexploit_for_read(). Grey them out until the
-        // chain has run (or a parked session is recoverable) so the button
-        // reads as unavailable instead of silently doing nothing.
-        if (rowSupported && [row[@"requiresKRW"] boolValue]) {
+        // On iOS 27 requiresKRW rows stay tappable: tapping asks to Run Terminus
+        // via settings_ensure_explicit_krw_async instead of sitting greyed out.
+        if (rowSupported && [row[@"requiresKRW"] boolValue] && !file_access_applies()) {
             rowSupported = settings_krw_available_without_exploit();
         }
         UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"button" forIndexPath:dequeuePath];
@@ -19706,110 +21378,9 @@ void cyanide_present_contact(UIViewController *host)
         return cell;
     }
 
-    if ([kind isEqualToString:@"a18path"]) {
-        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                                       reuseIdentifier:nil];
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
-        UILabel *title = [UILabel new];
-        title.text = row[@"title"];
-        title.font = [UIFont systemFontOfSize:17.0];
-        title.translatesAutoresizingMaskIntoConstraints = NO;
 
-        UISegmentedControl *seg =
-            [[UISegmentedControl alloc] initWithItems:@[@"pe_v1 (compat.)", @"pe_v2", @"pe_v3 (default)"]];
-        seg.translatesAutoresizingMaskIntoConstraints = NO;
-        // Display order is pe_v1 first, but the stored value is unchanged
-        // (1 = pe_v1, 0 = pe_v2, 2 = pe_v3) so existing preferences keep their meaning.
-        NSInteger storedPath = [d integerForKey:kSettingsA18ExploitPath];
-        seg.selectedSegmentIndex = (storedPath == 1) ? 0 : (storedPath == 2) ? 2 : 1;
-        seg.enabled = settings_device_is_a18_above();
-        [seg addTarget:self action:@selector(a18PathSegChanged:)
-      forControlEvents:UIControlEventValueChanged];
 
-        UILabel *note = [UILabel new];
-        note.numberOfLines = 0;
-        note.font = [UIFont systemFontOfSize:12.0];
-        note.textColor = UIColor.secondaryLabelColor;
-        note.text = settings_device_is_a18_above()
-            ? @"A18/M4 only. pe_v3 is the default: it stages 2 GB, hunts one mapping, stops "
-               "after a bounded number of unproven reads, and retries on already-proven pages "
-               "instead of re-hunting — the hunt is where every aperture panic has occurred. "
-               "pe_v1 is kept as an explicit compatibility/debug option; it now has a bounded "
-               "search and foreign-read cap. pe_v2 is the legacy fallback."
-            : @"A18/M4 devices only. This device uses pe_v1 already.";
-        note.translatesAutoresizingMaskIntoConstraints = NO;
-
-        [cell.contentView addSubview:title];
-        [cell.contentView addSubview:seg];
-        [cell.contentView addSubview:note];
-        UILayoutGuide *m = cell.contentView.layoutMarginsGuide;
-        [NSLayoutConstraint activateConstraints:@[
-            [title.leadingAnchor  constraintEqualToAnchor:m.leadingAnchor],
-            [title.trailingAnchor constraintEqualToAnchor:m.trailingAnchor],
-            [title.topAnchor      constraintEqualToAnchor:m.topAnchor],
-            [seg.leadingAnchor    constraintEqualToAnchor:m.leadingAnchor],
-            [seg.trailingAnchor   constraintEqualToAnchor:m.trailingAnchor],
-            [seg.topAnchor        constraintEqualToAnchor:title.bottomAnchor constant:8],
-            [note.leadingAnchor   constraintEqualToAnchor:m.leadingAnchor],
-            [note.trailingAnchor  constraintEqualToAnchor:m.trailingAnchor],
-            [note.topAnchor       constraintEqualToAnchor:seg.bottomAnchor constant:8],
-            [note.bottomAnchor    constraintEqualToAnchor:m.bottomAnchor],
-        ]];
-        return cell;
-    }
-
-    if ([kind isEqualToString:@"a18shape"]) {
-        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                                       reuseIdentifier:nil];
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-
-        UILabel *title = [UILabel new];
-        title.text = row[@"title"];
-        title.font = [UIFont systemFontOfSize:17.0];
-        title.translatesAutoresizingMaskIntoConstraints = NO;
-
-        UISegmentedControl *seg =
-            [[UISegmentedControl alloc] initWithItems:@[@"Off", @"Dynamic", @"3 GB"]];
-        seg.translatesAutoresizingMaskIntoConstraints = NO;
-        seg.selectedSegmentIndex = [d integerForKey:kSettingsA18MemoryShaping];
-        [seg addTarget:self
-                action:@selector(a18ShapeSegChanged:)
-      forControlEvents:UIControlEventValueChanged];
-        // pe_v1-only: shaping does nothing on the pe_v2 path -- disable + dim.
-        BOOL a18shapeEnabled = ([d integerForKey:kSettingsA18ExploitPath] == 1);
-        seg.enabled = a18shapeEnabled;
-        title.textColor = a18shapeEnabled ? UIColor.labelColor : UIColor.tertiaryLabelColor;
-
-        UILabel *note = [UILabel new];
-        note.numberOfLines = 0;
-        note.font = [UIFont systemFontOfSize:12.0];
-        note.textColor = a18shapeEnabled ? UIColor.secondaryLabelColor : UIColor.tertiaryLabelColor;
-        note.text = @"A18/M4 only. Pins physical memory so the page after each search mapping is more "
-                     "often ours and valid, lowering the aperture-panic rate. Off uses standard geometry "
-                     "(no pin). Dynamic sizes the pin to live jetsam headroom (75%), adapting per device "
-                     "to avoid the jetsam kill a fixed size can cause. 3 GB is the fixed 1.5.5 size. "
-                     "Effective on the next fresh chain run.";
-        note.translatesAutoresizingMaskIntoConstraints = NO;
-
-        [cell.contentView addSubview:title];
-        [cell.contentView addSubview:seg];
-        [cell.contentView addSubview:note];
-        UILayoutGuide *m = cell.contentView.layoutMarginsGuide;
-        [NSLayoutConstraint activateConstraints:@[
-            [title.leadingAnchor  constraintEqualToAnchor:m.leadingAnchor],
-            [title.trailingAnchor constraintEqualToAnchor:m.trailingAnchor],
-            [title.topAnchor      constraintEqualToAnchor:m.topAnchor],
-            [seg.leadingAnchor    constraintEqualToAnchor:m.leadingAnchor],
-            [seg.trailingAnchor   constraintEqualToAnchor:m.trailingAnchor],
-            [seg.topAnchor        constraintEqualToAnchor:title.bottomAnchor constant:8],
-            [note.leadingAnchor   constraintEqualToAnchor:m.leadingAnchor],
-            [note.trailingAnchor  constraintEqualToAnchor:m.trailingAnchor],
-            [note.topAnchor       constraintEqualToAnchor:seg.bottomAnchor constant:8],
-            [note.bottomAnchor    constraintEqualToAnchor:m.bottomAnchor],
-        ]];
-        return cell;
-    }
 
     if ([kind isEqualToString:@"settlemode"]) {
         UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
@@ -20078,11 +21649,7 @@ void cyanide_present_contact(UIViewController *host)
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"toggle" forIndexPath:dequeuePath];
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     BOOL rowEnabled = supported && ![row[@"disabled"] boolValue];
-    // pe_v1-only options (interleave/bounded) are inert on the pe_v2 path -- grey
-    // them out so a control never looks live when it does nothing.
-    if ([row[@"peV1Only"] boolValue] &&
-        [d integerForKey:kSettingsA18ExploitPath] != 1)
-        rowEnabled = NO;
+
     cell.userInteractionEnabled = rowEnabled;
     NSString *subtitle = row[@"subtitle"];
     if (subtitle.length > 0) {
@@ -20136,14 +21703,82 @@ void cyanide_present_contact(UIViewController *host)
     [self presentActivityLogWithCompletion:nil];
 }
 
+// Runs a file tweak behind the activity log, which then shows the result.
+- (void)runOneShotTweakNamed:(NSString *)name
+          promptsForRespring:(BOOL)promptsForRespring
+                 successText:(NSString *)successText
+                        work:(BOOL (^)(void))work
+{
+    [self presentActivityLogPromptingForHomeBarRespring:promptsForRespring completion:^{
+        // Lets a file write that has started finish if the app is left.
+        __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+        void (^endTask)(void) = ^{
+            if (task == UIBackgroundTaskInvalid) return;
+            [UIApplication.sharedApplication endBackgroundTask:task];
+            task = UIBackgroundTaskInvalid;
+        };
+        task = [UIApplication.sharedApplication beginBackgroundTaskWithName:name expirationHandler:endTask];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            unsigned logSession = log_session_begin_if_none();
+            BOOL ok = work();
+            log_session_finish(logSession);
+            settings_post_actions_complete_async(ok, ok ? successText
+                : [NSString stringWithFormat:@"%@ failed. Check the log.", name]);
+            dispatch_async(dispatch_get_main_queue(), endTask);
+        });
+    }];
+}
+
+- (void)runCallRecordingSoundSilence:(BOOL)silence
+{
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Call Recording Sound", ^(BOOL ready) {
+        if (!ready) return;
+        [weakSelf runOneShotTweakNamed:@"Call Recording Sound"
+                     promptsForRespring:NO
+                           successText:silence ? @"Call recording sounds silenced." : @"Original call recording sounds restored."
+                                  work:^BOOL{ return settings_apply_call_recording_sound_disabled(silence); }];
+    });
+}
+
+// Silencing asks for the legal notice once; restoring never does.
+- (void)confirmCallRecordingSoundSilence:(BOOL)silence
+{
+    static NSString * const kAccepted = @"installer.callRecordingSoundDisclosureAccepted";
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (!silence || [d boolForKey:kAccepted]) {
+        [self runCallRecordingSoundSilence:silence];
+        return;
+    }
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Call Recording Disclosure"
+                         message:@"Silencing call-recording disclosure sounds may violate consent, notice, or privacy laws where you live or where the call participants are located. Only use this where you have permission and understand the rules that apply to you.\n\nCyanide modifies CallServices system files and keeps a backup when possible. You can restore the original sounds from this page."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"I Understand, Silence"
+                                              style:UIAlertActionStyleDestructive
+                                            handler:^(UIAlertAction *_) {
+        [d setBool:YES forKey:kAccepted];
+        [weakSelf runCallRecordingSoundSilence:YES];
+    }]];
+    settings_present_controller(alert, self);
+}
+
 - (void)presentActivityLogWithCompletion:(dispatch_block_t)completion
+{
+    [self presentActivityLogPromptingForHomeBarRespring:NO completion:completion];
+}
+
+- (void)presentActivityLogPromptingForHomeBarRespring:(BOOL)promptsForRespring
+                                           completion:(dispatch_block_t)completion
 {
     if (self.presentedViewController) {
         if ([self.presentedViewController isKindOfClass:UIAlertController.class]) {
             __weak typeof(self) weakSelf = self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(250 * NSEC_PER_MSEC)),
                            dispatch_get_main_queue(), ^{
-                [weakSelf presentActivityLogWithCompletion:completion];
+                [weakSelf presentActivityLogPromptingForHomeBarRespring:promptsForRespring completion:completion];
             });
             return;
         }
@@ -20152,6 +21787,7 @@ void cyanide_present_contact(UIViewController *host)
     }
 
     InstallProgressViewController *vc = [[InstallProgressViewController alloc] init];
+    vc.promptsForHideHomeBarRespring = promptsForRespring;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     nav.modalPresentationStyle = UIModalPresentationAutomatic;
     [self presentViewController:nav animated:YES completion:completion];
@@ -20177,6 +21813,7 @@ void cyanide_present_contact(UIViewController *host)
     // so (read before the applied marker is cleared below).
     [[NSUserDefaults standardUserDefaults] setBool:sender.isOn forKey:key];
     printf("[SETTINGS] toggle %s=%d\n", key.UTF8String, sender.isOn);
+    if (row[@"switch"]) return;   // only a choice; its page has an Apply button
     // Switching a DarkSword patch off undoes it right away with an open
     // SpringBoard session (the live key handler), otherwise with the next run.
     if (!sender.isOn && settings_key_is_dark_tweak(key) && !g_springboard_rc_ready &&
@@ -20217,8 +21854,9 @@ void cyanide_present_contact(UIViewController *host)
         }
         [self.tableView reloadData];
     }
-    if ([key isEqualToString:kSettingsRunAutoRetry]) {
-        // Grey out / re-enable the attempt-cap stepper immediately.
+    if ([key isEqualToString:kSettingsRunAutoRetry] ||
+        [key isEqualToString:kSettingsSBCLandscapeEnabled]) {
+        // Grey out / re-enable the dependent steppers immediately.
         [self.tableView reloadData];
     }
 
@@ -20420,16 +22058,13 @@ void cyanide_present_contact(UIViewController *host)
                                                         object:[PackageQueue sharedQueue]];
 }
 
-// Supervision page: Activate / Deactivate write the flag right away; Read
-// shows the current state. Kernel access only (no SpringBoard), live or
-// parked; a full exploit run only after the user agreed to it.
 // Lift CarPlay Lock-out: the same one-time lift as the Control Center
 // button, with the result shown in an alert.
 - (void)runCarPlayLift
 {
     if (!settings_device_supported()) return;
     __weak typeof(self) weakSelf = self;
-    settings_carplay_unlock_async(nil, ^(BOOL ok, NSString *message) {
+    void (^showAlert)(NSString *) = ^(NSString *message) {
         typeof(self) me = weakSelf;
         if (!me) return;
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"CarPlay without Siri"
@@ -20437,149 +22072,55 @@ void cyanide_present_contact(UIViewController *host)
                                                              preferredStyle:UIAlertControllerStyleAlert];
         [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         settings_present_controller(ac, me);
+    };
+    if (settings_springboard_session_blocked()) {
+        showAlert(settings_springboard_unsupported_message());
+        return;
+    }
+    if (terminus_backend_needs_restart()) {
+        showAlert(kSettingsRunNeedsRestartMessage);
+        return;
+    }
+    if (terminus_backend_needs_reopen() ||
+        (TerminusDuoRemoteCallSupported() && TerminusDuoGeneralSessionActive())) {
+        showAlert(kSettingsRunNeedsReopenMessage);
+        return;
+    }
+    void (^runLift)(void) = ^{
+        settings_carplay_unlock_async(nil, ^(BOOL ok, NSString *message) {
+            (void)ok;
+            showAlert(message);
+        });
+    };
+    if (file_access_applies()) {
+        settings_ensure_explicit_krw_async(self, @"CarPlay without Siri", ^(BOOL ready) {
+            if (ready) runLift();
+        });
+        return;
+    }
+    runLift();
+}
+
+// Supervision page: Activate / Deactivate write the flag right away; Read
+// shows the current state. Kernel access only (no SpringBoard), live or
+// parked; a full exploit run only after the user agreed to it.
+- (void)runSupervisionAction:(NSString *)action
+{
+    if (!settings_device_supported()) return;
+    if ([action isEqualToString:@"supervision-read"]) {
+        // Reading the configuration profile only needs sandbox access.
+        // Cached Terminus tokens/hotd0g are enough; ask for a full run only
+        // from the read callback if none of those opened /private/var.
+        [self performSupervisionAction:action];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Supervision", ^(BOOL ready) {
+        if (ready) [weakSelf performSupervisionAction:action];
     });
 }
 
-// Terminus Offset Probe: a read-only, shareable report for contributors adding
-// support for a new device/build. Brings up kernel R/W, dumps the device
-// identity, the matched profile and its capabilities, proof-of-KRW, and (when a
-// RemoteCall target exists) the runtime-resolved RemoteCall offsets, then hands
-// the saved file to a share sheet. No tweaks are applied.
-- (void)presentOffsetProbeLogAndRun
-{
-    LogViewController *log = [[LogViewController alloc] init];
-    log.title = @"Offset Probe";
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:log];
-    __weak UINavigationController *weakNav = nav;
-    __weak LogViewController *weakLog = log;
-    log.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
-        initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                      primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
-        [weakNav.presentingViewController dismissViewControllerAnimated:YES completion:nil];
-    }]];
-    // Works from the start: the RemoteCall step has no time limit, and a run
-    // that hangs there is the one worth sharing. Until the report is finished
-    // it shares the log so far. finishedPath is only touched on main.
-    __block NSString *finishedPath = nil;
-    log.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-        initWithBarButtonSystemItem:UIBarButtonSystemItemAction
-                      primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
-        LogViewController *lv = weakLog;
-        if (!lv || lv.presentedViewController) return;
-        NSString *text = nil;
-        NSString *path = finishedPath;
-        if (!path) {
-            text = [@"(offset probe log, report not finished)\n"
-                stringByAppendingString:log_inapp_buffer_snapshot() ?: @""];
-            path = TerminusProberWriteReportToDocuments(text);
-        }
-        id item = path.length ? (id)[NSURL fileURLWithPath:path] : (id)text;
-        UIActivityViewController *av = [[UIActivityViewController alloc]
-            initWithActivityItems:@[item] applicationActivities:nil];
-        av.popoverPresentationController.barButtonItem =
-            lv.navigationItem.rightBarButtonItem;
-        [lv presentViewController:av animated:YES completion:nil];
-    }]];
-
-    // The log can stay silent for minutes, so show a spinner and a running
-    // clock above the title until the report is done.
-    UIBarButtonItem *shareItem = log.navigationItem.rightBarButtonItem;
-    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
-        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    [spinner startAnimating];
-    log.navigationItem.rightBarButtonItems =
-        @[shareItem, [[UIBarButtonItem alloc] initWithCustomView:spinner]];
-    log.navigationItem.prompt = @"Probe running… 0:00 (can take 5 minutes)";
-    NSDate *started = [NSDate date];
-    NSString *(^elapsed)(void) = ^NSString *{
-        int s = (int)-started.timeIntervalSinceNow;
-        return [NSString stringWithFormat:@"%d:%02d", s / 60, s % 60];
-    };
-    NSTimer *clock = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
-        LogViewController *lv = weakLog;
-        if (!lv) { [t invalidate]; return; }
-        lv.navigationItem.prompt = [NSString stringWithFormat:
-            @"Probe running… %@ (can take 5 minutes)", elapsed()];
-    }];
-    // Common modes: keeps ticking while the log is being scrolled.
-    [NSRunLoop.mainRunLoop addTimer:clock forMode:NSRunLoopCommonModes];
-    void (^stopRunning)(NSString *) = ^(NSString *status) {   // main thread only
-        [clock invalidate];
-        LogViewController *lv = weakLog;
-        lv.navigationItem.rightBarButtonItems = @[shareItem];
-        lv.navigationItem.prompt = status;
-    };
-
-    [self presentViewController:nav animated:YES completion:^{
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            if (!settings_try_claim_actions_lock(
-                    "Offset Probe",
-                    "[PROBE] Another action is already running; try again when it has finished.")) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    stopRunning(@"Not started: another action is running");
-                });
-                return;
-            }
-            NSString *report = nil;
-            NSString *savedPath = nil;
-            @try {
-                log_user("[PROBE] Generating Terminus offset report (no tweaks are applied)…\n");
-                report = TerminusProberGenerateReport(YES, ^(NSString *line) {
-                    log_user("%s\n", line.UTF8String ?: "");
-                });
-                savedPath = TerminusProberWriteReportToDocuments(report);
-            } @finally {
-                settings_release_actions_lock();
-            }
-            NSString *finalPath = savedPath;
-            NSString *finalReport = report;
-            dispatch_async(dispatch_get_main_queue(), ^{
-                stopRunning(finalReport.length
-                    ? [NSString stringWithFormat:@"Probe finished in %@. Tap share to send it.", elapsed()]
-                    : @"Probe stopped without a report");
-                if (!weakLog) return;
-                if (finalReport.length == 0) {
-                    log_user("[PROBE] No report was produced; nothing to share.\n");
-                    return;
-                }
-                if (finalPath.length) {
-                    finishedPath = finalPath;
-                    log_user("[PROBE] Report saved: %s\n", finalPath.UTF8String);
-                } else {
-                    log_user("[PROBE] Could not write a file; the share button sends the log.\n");
-                }
-                log_user("[PROBE] Tap the share button (top right) to send it.\n");
-            });
-        });
-    }];
-}
-
-- (void)runTerminusOffsetProbe
-{
-    if (!settings_device_supported()) {
-        settings_simple_alert(self, @"Not Supported", settings_unsupported_message());
-        return;
-    }
-    UIAlertController *ac = [UIAlertController
-        alertControllerWithTitle:@"Terminus Offset Probe?"
-                         message:@"Brings up kernel R/W and collects a read-only device, "
-                                  "profile and offset report you can share with the project "
-                                  "to help add support for new devices. No tweaks are applied.\n\n"
-                                  "On A18 / M4 a run can reboot the device, and resolving the "
-                                  "RemoteCall offsets can require a reboot afterward."
-                  preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                           style:UIAlertActionStyleCancel handler:nil]];
-    __weak typeof(self) weakSelf = self;
-    [ac addAction:[UIAlertAction actionWithTitle:@"Run Probe"
-                                           style:UIAlertActionStyleDefault
-                                         handler:^(UIAlertAction *_) {
-        [weakSelf presentOffsetProbeLogAndRun];
-    }]];
-    settings_present_controller(ac, self);
-}
-
-- (void)runSupervisionAction:(NSString *)action
+- (void)performSupervisionAction:(NSString *)action
 {
     if (!settings_device_supported()) return;
     BOOL read = [action isEqualToString:@"supervision-read"];
@@ -20591,6 +22132,12 @@ void cyanide_present_contact(UIViewController *host)
         settings_supervision_async(-1, NO, ^(BOOL ok, int state, NSString *message) {
             typeof(self) me = weakSelf;
             if (!me) return;
+            if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
+                settings_tool_needs_exploit(me, me.tableView, @"Supervision", ^{
+                    [weakSelf runSupervisionAction:action];
+                });
+                return;
+            }
             if (ok || !message) {
                 if (state == SupervisionStateCyanide) message = @"Supervised by " @SUPERVISION_ORGANIZATION_NAME @" (set by Cyanide).";
                 else if (state == SupervisionStateOther) message = @"Supervised by an organization, not by Cyanide. Cyanide leaves it alone.";
@@ -20683,6 +22230,42 @@ void cyanide_present_contact(UIViewController *host)
             [me reloadSectionOrAll:SectionGravityLite];
         });
     }];
+}
+
+- (void)performNanoLoadFromPlist
+{
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(0, 0), ^{
+        if (!settings_try_claim_actions_lock("NanoRegistry load",
+                                             "[NANO] Another action is already running.")) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
+                                  withRowAnimation:UITableViewRowAnimationNone];
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:kSettingsActionsDidCompleteNotification object:nil];
+            });
+            return;
+        }
+        @try {
+            if (file_access_applies()) {
+                // hotd0g first; prepare_sandbox() uses Terminus tokens if the
+                // no-exploit route is unavailable.
+                settings_nano_load_from_plist_into_defaults(YES);
+            } else if (!settings_ensure_kexploit_recovery_only()) {
+                log_user("[NANO] Failed: parked KRW recovery was not acquired.\n");
+            } else {
+                settings_nano_load_from_plist_into_defaults(YES);
+            }
+        } @finally {
+            settings_release_actions_lock();
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
+                              withRowAnimation:UITableViewRowAnimationNone];
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:kSettingsActionsDidCompleteNotification object:nil];
+        });
+    });
 }
 
 - (void)runGravityLiteAction:(NSString *)action
@@ -21100,23 +22683,7 @@ void cyanide_present_contact(UIViewController *host)
     }
 }
 
-- (void)a18PathSegChanged:(UISegmentedControl *)sender
-{
-    // Segment 0 is pe_v1, which is stored as 1 -- see the control's comment.
-    // Stored values: 1 = pe_v1, 0 = pe_v2, 2 = pe_v3 (single-hunt).
-    NSInteger path = (sender.selectedSegmentIndex == 0) ? 1
-                   : (sender.selectedSegmentIndex == 2) ? 2 : 0;
-    [[NSUserDefaults standardUserDefaults] setInteger:path forKey:kSettingsA18ExploitPath];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    log_user("[KRW] A18 exploit path set to %s. Takes effect on the next fresh chain run "
-             "(a parked/recovered session skips the exploit entirely).\n",
-             path == 1 ? "pe_v1 (compatibility)"
-             : path == 2 ? "pe_v3 (single-hunt)"
-                         : "pe_v2 (fallback)");
-    // The pe_v1-only options (shaping/interleave/bounded) enable/disable with the
-    // path -- reload so they grey out or come back live immediately.
-    [self.tableView reloadData];
-}
+
 
 - (void)settleModeSegChanged:(UISegmentedControl *)sender
 {
@@ -21129,15 +22696,7 @@ void cyanide_present_contact(UIViewController *host)
              mode == 0 ? "Compatible" : mode == 1 ? "Fast" : "Fastest");
 }
 
-- (void)a18ShapeSegChanged:(UISegmentedControl *)sender
-{
-    NSInteger mode = sender.selectedSegmentIndex;
-    [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:kSettingsA18MemoryShaping];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    log_user("[KRW] A18 memory shaping set to %s. Effective on the next fresh chain run.\n",
-             mode == 0 ? "Off (standard geometry)" :
-             mode == 1 ? "Dynamic (75% of jetsam headroom)" : "3 GB (fixed)");
-}
+
 
 - (void)powercuffSegChanged:(UISegmentedControl *)sender
 {
@@ -21203,16 +22762,13 @@ void cyanide_present_contact(UIViewController *host)
                 break;
             case RootSectionInDev:
             case RootSectionTweakBundles:
+            case RootSectionOneTimeBundles:
             case RootSectionSystemBundles: {
-                NSArray<NSDictionary *> *bundles = (RootSection)indexPath.section == RootSectionInDev
-                    ? self.inDevBundleRows
-                    : ((RootSection)indexPath.section == RootSectionTweakBundles
-                        ? self.tweakBundleRows
-                        : self.systemBundleRows);
+                NSArray<NSDictionary *> *bundles = [self bundleRowsForRootSection:(RootSection)indexPath.section];
                 NSDictionary *bundle = bundles[indexPath.row];
                 if ([bundle[@"custom"] isEqualToString:@"procmgr"]) {
-                    ProcessManagerViewController *pm = [[ProcessManagerViewController alloc] initWithStyle:UITableViewStylePlain];
-                    [self.navigationController pushViewController:pm animated:YES];
+                    [self.navigationController pushViewController:settings_make_process_viewer()
+                                                         animated:YES];
                     return;
                 }
                 if ([bundle[@"custom"] isEqualToString:@"sysinfo"]) {
@@ -21228,7 +22784,7 @@ void cyanide_present_contact(UIViewController *host)
                     return;
                 }
                 if ([bundle[@"custom"] isEqualToString:@"filebrowser"]) {
-                    FileBrowserViewController *fb = [[FileBrowserViewController alloc] initWithPath:settings_file_browser_start_path()];
+                    FileBrowserViewController *fb = [[FileBrowserViewController alloc] initWithPath:@"/"];
                     [self.navigationController pushViewController:fb animated:YES];
                     return;
                 }
@@ -21403,22 +22959,38 @@ void cyanide_present_contact(UIViewController *host)
             settings_present_controller(ac, self);
         } else if (indexPath.row == 4) {
             [[UpdateChecker shared] checkForUpdatesManuallyFrom:self];
-        } else if (indexPath.row == 5) {
-            [self runTerminusOffsetProbe];
         }
     }
 
     if (indexPath.section == SectionOTA) {
-        if (indexPath.row == 2) {
+        NSArray<NSDictionary *> *otaRows = [self rowsForSection:indexPath.section];
+        NSString *action = indexPath.row < (NSInteger)otaRows.count ? otaRows[(NSUInteger)indexPath.row][@"action"] : nil;
+        if (action) {
+            [self runUpdateBlockAction:action];
+        } else if (indexPath.row == 2) {
             [self runOTAStatusRead];
         } else {
-            settings_run_ota_action(indexPath.row == 0);
+            [self runOTAAction:indexPath.row == 0];
         }
         return;
     }
 
     if (indexPath.section == SectionCarPlay) {
         [self runCarPlayLift];
+        return;
+    }
+
+    if (indexPath.section == SectionCallRecordingSound) {
+        [self confirmCallRecordingSoundSilence:indexPath.row == 0];
+        return;
+    }
+
+    if (indexPath.section == SectionHideHomeBar) {
+        BOOL hide = indexPath.row == 0;
+        [self runOneShotTweakNamed:@"Hide Home Bar"
+                 promptsForRespring:YES
+                       successText:hide ? @"Home bar hidden. Respring to see it." : @"Respring to bring the home bar back."
+                              work:^BOOL{ return settings_apply_hide_home_bar_hidden(hide); }];
         return;
     }
 
@@ -21433,6 +23005,13 @@ void cyanide_present_contact(UIViewController *host)
         NSArray<NSDictionary *> *rows = [self rowsForSection:SectionSupervision];
         if (indexPath.row < (NSInteger)rows.count)
             [self runSupervisionAction:rows[indexPath.row][@"action"]];
+        return;
+    }
+
+    if (indexPath.section == SectionParallax || indexPath.section == SectionAirDrop ||
+        indexPath.section == SectionLiquidGlass) {
+        NSArray<NSDictionary *> *rows = [self rowsForSection:indexPath.section];
+        if (indexPath.row < (NSInteger)rows.count) [self runSwitchAction:rows[indexPath.row][@"action"]];
         return;
     }
 
@@ -21456,6 +23035,12 @@ void cyanide_present_contact(UIViewController *host)
         // The number row falls through to the generic number-entry handler.
     }
 
+    if (indexPath.section == SectionCarrierAlias) {
+        NSDictionary *row = [self rowsForSection:indexPath.section][indexPath.row];
+        if ([row[@"action"] isEqualToString:@"carrieralias-edit"]) [self presentCarrierAliasEditor];
+        return;
+    }
+
     if (indexPath.section == SectionSwitcherAutoClose) {
         NSDictionary *row = [self rowsForSection:indexPath.section][indexPath.row];
         if ([row[@"action"] isEqualToString:@"autoclose-pick"]) [self presentSwitcherAutoClosePicker];
@@ -21468,38 +23053,9 @@ void cyanide_present_contact(UIViewController *host)
         NSString *action = row[@"action"];
 
         if ([action isEqualToString:@"nano-load"]) {
-            if (!settings_nano_load_override_enabled()) {
-                log_user("[NANO] Load Current Override requires parked KRW recovery; button is disabled until recovery is available.\n");
-                return;
-            }
-            dispatch_async(dispatch_get_global_queue(0, 0), ^{
-                if (!settings_try_claim_actions_lock("NanoRegistry load",
-                                                     "[NANO] Another action is already running.")) {
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
-                                      withRowAnimation:UITableViewRowAnimationNone];
-                        [[NSNotificationCenter defaultCenter]
-                            postNotificationName:kSettingsActionsDidCompleteNotification
-                                          object:nil];
-                    });
-                    return;
-                }
-                @try {
-                    if (!settings_ensure_kexploit_recovery_only()) {
-                        log_user("[NANO] Failed: parked KRW recovery was not acquired.\n");
-                    } else {
-                        settings_nano_load_from_plist_into_defaults(YES);
-                    }
-                } @finally {
-                    settings_release_actions_lock();
-                }
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
-                                  withRowAnimation:UITableViewRowAnimationNone];
-                    [[NSNotificationCenter defaultCenter]
-                        postNotificationName:kSettingsActionsDidCompleteNotification
-                                      object:nil];
-                });
+            __weak typeof(self) weakSelf = self;
+            settings_nano_ensure_file_access_async(self, ^(BOOL ready) {
+                if (ready) [weakSelf performNanoLoadFromPlist];
             });
         } else if ([action isEqualToString:@"nano-preset-newer"]) {
             settings_nano_set_defaults_values(kNanoPresetNewerMaxPairing,
@@ -21519,22 +23075,36 @@ void cyanide_present_contact(UIViewController *host)
                                  message:@"Saves these watchOS pairing settings on this iPhone. Respring or reboot afterwards before trying to pair."
                           preferredStyle:UIAlertControllerStyleAlert];
             [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            __weak typeof(self) weakSelf = self;
             [ac addAction:[UIAlertAction actionWithTitle:@"Apply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-                settings_run_nano_apply_action();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                settings_nano_ensure_file_access_async(strongSelf, ^(BOOL ready) {
+                    if (ready) settings_run_nano_apply_action();
+                });
             }]];
             settings_present_controller(ac, self);
         } else if ([action isEqualToString:@"nano-probe"]) {
-            settings_run_nano_probe_action();
+            settings_ensure_explicit_krw_async(self, @"Watch Pairing Probe", ^(BOOL ready) {
+                if (ready) settings_run_nano_probe_action();
+            });
         } else if ([action isEqualToString:@"nano-steer"]) {
-            settings_run_nano_steer_action();
+            settings_ensure_explicit_krw_async(self, @"Watch Pairing", ^(BOOL ready) {
+                if (ready) settings_run_nano_steer_action();
+            });
         } else if ([action isEqualToString:@"nano-seed"]) {
             UIAlertController *ac = [UIAlertController
                 alertControllerWithTitle:@"Seed Compatibility Index?"
                                  message:@"Adds this phone's product type to the local NanoRegistry compatibility-index MobileAsset and saves a .cyanide.bak backup beside the original file."
                           preferredStyle:UIAlertControllerStyleAlert];
             [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            __weak typeof(self) weakSelf = self;
             [ac addAction:[UIAlertAction actionWithTitle:@"Seed" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-                settings_run_nano_seed_action();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                settings_ensure_explicit_krw_async(strongSelf, @"Watch Pairing", ^(BOOL ready) {
+                    if (ready) settings_run_nano_seed_action();
+                });
             }]];
             settings_present_controller(ac, self);
         } else if ([action isEqualToString:@"nano-clear"]) {
@@ -21543,8 +23113,13 @@ void cyanide_present_contact(UIViewController *host)
                                  message:@"Removes the saved Watch Pairing Override without touching the rest of your watch data. Respring or reboot afterwards."
                           preferredStyle:UIAlertControllerStyleAlert];
             [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            __weak typeof(self) weakSelf = self;
             [ac addAction:[UIAlertAction actionWithTitle:@"Remove" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
-                settings_run_nano_clear_action();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                settings_nano_ensure_file_access_async(strongSelf, ^(BOOL ready) {
+                    if (ready) settings_run_nano_clear_action();
+                });
             }]];
             settings_present_controller(ac, self);
         }

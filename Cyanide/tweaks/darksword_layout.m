@@ -232,6 +232,29 @@ static RC_SBIconImageInfo rc_expected_native_icon_info(void)
     return g_rc_expected_native;
 }
 
+// One icon side scaled, snapped to an even number of screen pixels. 86 % of a
+// 68 pt @3x icon is 175.44 px: SpringBoard rounds that differently from icon to
+// icon, so neighbours came out a pixel apart. An even count also keeps an icon
+// centred on a whole pixel. The native size (100 %) is never changed.
+static double rc_snap_icon_side(double native, double scale, double screenScale)
+{
+    if (scale == 1.0 || screenScale <= 0.0) return native * scale;
+    return round(native * scale * screenScale / 2.0) * 2.0 / screenScale;
+}
+
+static RC_SBIconImageInfo rc_scale_icon_info(const RC_SBIconImageInfo *native, double scale)
+{
+    RC_SBIconImageInfo info = {
+        .width  = rc_snap_icon_side(native->width, scale, native->scale),
+        .height = rc_snap_icon_side(native->height, scale, native->scale),
+        .scale  = native->scale,
+    };
+    // Follow the snapped size, so the corners keep their shape.
+    info.cornerRadius = native->width > 0.0 ? native->cornerRadius * info.width / native->width
+                                            : native->cornerRadius * scale;
+    return info;
+}
+
 // The scaled icon info for `cfg` (where = "Home" or "Dock").
 static RC_SBIconImageInfo rc_scaled_icon_info(uint64_t cfg, double scale, NSString *where, const char *tag)
 {
@@ -275,12 +298,7 @@ static RC_SBIconImageInfo rc_scaled_icon_info(uint64_t cfg, double scale, NSStri
         native = expected;
         source = "fallback";
     }
-    RC_SBIconImageInfo info = {
-        .width        = native.width * scale,
-        .height       = native.height * scale,
-        .scale        = native.scale,
-        .cornerRadius = native.cornerRadius * scale,
-    };
+    RC_SBIconImageInfo info = rc_scale_icon_info(&native, scale);
     if (haveApplied && !rc_info_equal(&applied, &info)) rc_info_to_defaults(prevKey, &applied);
     rc_info_to_defaults(appliedKey, &info);
     printf("[%s] native icon %.1fx%.1f@%.0fx r=%.1f (%s) -> %.1fx%.1f r=%.1f\n", tag,

@@ -14,9 +14,6 @@
 #import <math.h>
 
 
-static NSString * const kCallRecordingDisclosureAcceptedDefault =
-    @"installer.callRecordingSoundDisclosureAccepted";
-
 static NSString *pkgdetail_string_or_empty(id value)
 {
     return [value isKindOfClass:NSString.class] ? (NSString *)value : @"";
@@ -86,43 +83,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 @end
 
 @implementation PackageDetailViewController
-
-+ (void)presentCallRecordingDisclosureIfNeededFromViewController:(UIViewController *)presenter
-                                                  confirmHandler:(dispatch_block_t)confirmHandler
-{
-    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
-    if ([d boolForKey:kCallRecordingDisclosureAcceptedDefault]) {
-        if (confirmHandler) confirmHandler();
-        return;
-    }
-
-    UIAlertController *alert =
-        [UIAlertController alertControllerWithTitle:@"Call Recording Disclosure"
-                                            message:@"Silencing call-recording disclosure sounds may violate consent, notice, or privacy laws where you live or where the call participants are located. Only use this where you have permission and understand the rules that apply to you.\n\nCyanide modifies CallServices system files and keeps a backup when possible. You can restore the original sounds from this package."
-                                     preferredStyle:UIAlertControllerStyleAlert];
-
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"I Understand, Silence"
-                                              style:UIAlertActionStyleDestructive
-                                            handler:^(UIAlertAction *_) {
-        [d setBool:YES forKey:kCallRecordingDisclosureAcceptedDefault];
-        if (confirmHandler) confirmHandler();
-    }]];
-    [presenter presentViewController:alert animated:YES completion:nil];
-}
-
-// "Manual-control" packages are stateless from the Installer's POV: the user
-// just queues an install or uninstall intent and confirms. The NanoRegistry
-// override is the archetype. The detail view shows a menu instead of a
-// toggle button so the user sees both options.
-- (BOOL)isManualPackage
-{
-    return self.package.kind == PackageInstallKindNanoRegistry
-        || self.package.kind == PackageInstallKindCallRecordingSound
-        || self.package.kind == PackageInstallKindHideHomeBar;
-}
 
 - (BOOL)isDirectToolPackage
 {
@@ -199,49 +159,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     }
 }
 
-- (NSString *)manualActionTitleForIntent:(PackageQueueIntent)intent
-{
-    if (intent != PackageQueueIntentNone) {
-        if (self.package.kind == PackageInstallKindNanoRegistry) {
-            return (intent == PackageQueueIntentInstall) ? @"Cancel Apply" : @"Cancel Remove";
-        }
-        if (self.package.kind == PackageInstallKindCallRecordingSound) {
-            return (intent == PackageQueueIntentInstall) ? @"Cancel Silence" : @"Cancel Restore";
-        }
-        if (self.package.kind == PackageInstallKindHideHomeBar) {
-            return (intent == PackageQueueIntentInstall) ? @"Cancel Hide" : @"Cancel Restore";
-        }
-        return (intent == PackageQueueIntentInstall) ? @"Cancel Disable" : @"Cancel Enable";
-    }
-    if (self.package.kind == PackageInstallKindNanoRegistry) return @"Apply/Remove";
-    if (self.package.kind == PackageInstallKindCallRecordingSound) return @"Silence/Restore";
-    if (self.package.kind == PackageInstallKindHideHomeBar) return self.package.isInstalled ? @"Restore" : @"Hide";
-    return @"Disable/Enable";
-}
-
-- (NSString *)manualStateText
-{
-    PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
-    if (self.package.kind == PackageInstallKindNanoRegistry) {
-        if (intent == PackageQueueIntentInstall) return @"Apply Pending";
-        if (intent == PackageQueueIntentUninstall) return @"Remove Pending";
-        return @"Manual Control";
-    }
-    if (self.package.kind == PackageInstallKindCallRecordingSound) {
-        if (intent == PackageQueueIntentInstall) return @"Silence Pending";
-        if (intent == PackageQueueIntentUninstall) return @"Restore Pending";
-        return @"Manual Control";
-    }
-    if (self.package.kind == PackageInstallKindHideHomeBar) {
-        if (intent == PackageQueueIntentInstall) return @"Hide Pending";
-        if (intent == PackageQueueIntentUninstall) return @"Restore Pending";
-        return self.package.isInstalled ? @"Hidden" : @"Ready";
-    }
-    if (intent == PackageQueueIntentInstall) return @"Disable Pending";
-    if (intent == PackageQueueIntentUninstall) return @"Enable Pending";
-    return @"Manual Control";
-}
-
 - (NSString *)toggleStateText
 {
     PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
@@ -272,23 +189,13 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 - (NSString *)packageStateText
 {
     if ([self isDirectToolPackage]) return @"Manual Control";
-    return [self isManualPackage] ? [self manualStateText] : [self toggleStateText];
+    return [self toggleStateText];
 }
 
 - (UIColor *)packageStateColor
 {
     if ([self isDirectToolPackage]) return UIColor.secondaryLabelColor;
-    return [self isManualPackage] ? [self manualStateColor] : [self toggleStateColor];
-}
-
-- (UIColor *)manualStateColor
-{
-    PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
-    if (intent != PackageQueueIntentNone) return self.view.tintColor;
-    if (self.package.kind == PackageInstallKindHideHomeBar && self.package.isInstalled) {
-        return UIColor.systemGreenColor;
-    }
-    return UIColor.secondaryLabelColor;
+    return [self toggleStateColor];
 }
 
 - (BOOL)presentQueueConflictIfNeededForIntent:(PackageQueueIntent)intent
@@ -300,9 +207,8 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         return NO;
     }
 
-    BOOL hideHomeBarReason = [reason containsString:@"Hide Home Bar"];
     UIAlertController *alert =
-        [UIAlertController alertControllerWithTitle:(hideHomeBarReason ? @"Run Hide Home Bar Alone" : @"Cannot Queue Install")
+        [UIAlertController alertControllerWithTitle:@"Cannot Queue Install"
                                             message:reason ?: @"This package cannot be queued yet."
                                      preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK"
@@ -317,112 +223,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     NSMutableArray<NSArray<NSString *> *> *rows = [self.infoRows mutableCopy];
     [rows addObject:@[@"State", [self packageStateText]]];
     return rows;
-}
-
-- (void)queueManualIntent:(PackageQueueIntent)intent
-{
-    if ([self presentQueueConflictIfNeededForIntent:intent]) return;
-
-    if (self.package.kind == PackageInstallKindNanoRegistry) {
-        log_user("[INSTALLER] Pending watch-pairing %s\n",
-                 intent == PackageQueueIntentInstall ? "apply" : "remove");
-    } else if (self.package.kind == PackageInstallKindCallRecordingSound) {
-        log_user("[INSTALLER] Pending call-recording sound %s\n",
-                 intent == PackageQueueIntentInstall ? "silence" : "restore");
-    } else if (self.package.kind == PackageInstallKindHideHomeBar) {
-        log_user("[INSTALLER] Pending home bar %s\n",
-                 intent == PackageQueueIntentInstall ? "hide" : "restore");
-    } else {
-        log_user("[INSTALLER] Pending OTA %s\n",
-                 intent == PackageQueueIntentInstall ? "disable" : "enable");
-    }
-    [[PackageQueue sharedQueue] queueIntent:intent forPackage:self.package];
-}
-
-- (UIMenu *)manualActionMenu
-{
-    // The menu is owned by self's navigation item, so its handlers take self
-    // weakly; a strong capture kept the detail page alive after it was popped.
-    __weak typeof(self) weakSelf = self;
-    if (self.package.kind == PackageInstallKindNanoRegistry) {
-        UIAction *apply = [UIAction actionWithTitle:@"Apply Pairing Override"
-                                              image:[UIImage systemImageNamed:@"applewatch.radiowaves.left.and.right"]
-                                         identifier:nil
-                                            handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentInstall];
-        }];
-
-        UIAction *remove = [UIAction actionWithTitle:@"Remove Pairing Override"
-                                               image:[UIImage systemImageNamed:@"xmark.circle"]
-                                          identifier:nil
-                                             handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-        }];
-        remove.attributes = UIMenuElementAttributesDestructive;
-
-        return [UIMenu menuWithTitle:@"Watch Pairing Override" children:@[apply, remove]];
-    }
-
-    if (self.package.kind == PackageInstallKindCallRecordingSound) {
-        UIAction *silence = [UIAction actionWithTitle:@"Silence Disclosure Sounds"
-                                                image:[UIImage systemImageNamed:@"speaker.slash.fill"]
-                                           identifier:nil
-                                              handler:^(__kindof UIAction *_) {
-            typeof(self) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [PackageDetailViewController
-                presentCallRecordingDisclosureIfNeededFromViewController:strongSelf
-                                                          confirmHandler:^{
-                [weakSelf queueManualIntent:PackageQueueIntentInstall];
-            }];
-        }];
-        silence.attributes = UIMenuElementAttributesDestructive;
-
-        UIAction *restore = [UIAction actionWithTitle:@"Restore Original Sounds"
-                                                image:[UIImage systemImageNamed:@"speaker.wave.2.fill"]
-                                           identifier:nil
-                                              handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-        }];
-
-        return [UIMenu menuWithTitle:@"Call Recording Sound" children:@[silence, restore]];
-    }
-
-    if (self.package.kind == PackageInstallKindHideHomeBar) {
-        UIAction *hide = [UIAction actionWithTitle:@"Hide Home Bar"
-                                             image:[UIImage systemImageNamed:@"line.3.horizontal"]
-                                        identifier:nil
-                                           handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentInstall];
-        }];
-        hide.attributes = UIMenuElementAttributesDestructive;
-
-        UIAction *restore = [UIAction actionWithTitle:@"Restore Home Bar"
-                                                image:[UIImage systemImageNamed:@"arrow.clockwise"]
-                                           identifier:nil
-                                              handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-        }];
-
-        return [UIMenu menuWithTitle:@"Home Bar" children:@[hide, restore]];
-    }
-
-    UIAction *disable = [UIAction actionWithTitle:@"Disable OTA Updates"
-                                            image:[UIImage systemImageNamed:@"icloud.slash"]
-                                       identifier:nil
-                                          handler:^(__kindof UIAction *_) {
-        [weakSelf queueManualIntent:PackageQueueIntentInstall];
-    }];
-    disable.attributes = UIMenuElementAttributesDestructive;
-
-    UIAction *enable = [UIAction actionWithTitle:@"Enable OTA Updates"
-                                           image:[UIImage systemImageNamed:@"icloud"]
-                                      identifier:nil
-                                         handler:^(__kindof UIAction *_) {
-        [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-    }];
-
-    return [UIMenu menuWithTitle:@"OTA Updates" children:@[disable, enable]];
 }
 
 - (instancetype)initWithPackage:(Package *)package
@@ -592,11 +392,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         badge = [self badgeWithText:@"MANUAL"
                          background:[UIColor.secondaryLabelColor colorWithAlphaComponent:0.16]
                           textColor:UIColor.secondaryLabelColor];
-    } else if ([self isManualPackage]) {
-        UIColor *color = [self manualStateColor];
-        badge = [self badgeWithText:[self manualStateText].uppercaseString
-                         background:[color colorWithAlphaComponent:0.16]
-                          textColor:color];
     } else if (intent != PackageQueueIntentNone || self.package.isInstalled) {
         UIColor *color = [self packageStateColor];
         badge = [self badgeWithText:[self packageStateText].uppercaseString
@@ -695,7 +490,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 {
     PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
     BOOL installed = self.package.isInstalled;
-    BOOL manual = [self isManualPackage];
     BOOL directTool = [self isDirectToolPackage];
 
     NSString *title;
@@ -708,19 +502,14 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         title = @"Open Controls";
         tint = self.view.tintColor;
         style = UIBarButtonItemStyleDone;
-    } else if (manual) {
-        title = [self manualActionTitleForIntent:intent];
-        tint = (intent != PackageQueueIntentNone)
-            ? UIColor.secondaryLabelColor
-            : self.view.tintColor;
-        if (intent == PackageQueueIntentNone) style = UIBarButtonItemStyleDone;
     } else if ([self canApplyNow]) {
         title = @"Apply Now";
         tint = self.view.tintColor;
         style = UIBarButtonItemStyleDone;
     } else if (intent != PackageQueueIntentNone) {
         title = @"Cancel";
-        tint = UIColor.secondaryLabelColor;
+        // Grey is for the buttons that do nothing ("Disabled").
+        tint = self.view.tintColor;
     } else if (installed && [self isLiveWPPackage] && [self hasSettingsBundle]) {
         title = @"Change Video";
         tint = self.view.tintColor;
@@ -755,16 +544,13 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         style = UIBarButtonItemStyleDone;
     }
 
-    BOOL applyNow = !manual && !directTool && [self canApplyNow];
-    BOOL useMenu = (manual && intent == PackageQueueIntentNone) || applyNow;
+    BOOL applyNow = !directTool && [self canApplyNow];
     UIBarButtonItem *item = [[UIBarButtonItem alloc] initWithTitle:title
                                                              style:style
-                                                            target:useMenu ? nil : self
-                                                            action:useMenu ? nil : @selector(didTapAction)];
+                                                            target:applyNow ? nil : self
+                                                            action:applyNow ? nil : @selector(didTapAction)];
     if (applyNow) {
         item.menu = [self applyNowMenu];
-    } else if (useMenu) {
-        item.menu = [self manualActionMenu];
     }
     if (tint) item.tintColor = tint;
     item.enabled = !self.package.isInstallDisabled || installed || intent != PackageQueueIntentNone;
@@ -845,12 +631,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         [self promptConfigureBeforeInstall];
         return;
     }
-    // Manual packages dispatch via menu — didTapAction should never run for
-    // them when intent == None (the bar item carries a UIMenu instead of a
-    // selector target).
-    if ([self isManualPackage]) {
-        return;
-    } else if ([self repoTweakHasUpdate]) {
+    if ([self repoTweakHasUpdate]) {
         if ([self presentQueueConflictIfNeededForIntent:PackageQueueIntentInstall]) return;
         log_user("[INSTALLER] Pending update: %s\n", self.package.name.UTF8String);
         [[PackageQueue sharedQueue] queueIntent:PackageQueueIntentInstall forPackage:self.package];

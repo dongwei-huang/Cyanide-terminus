@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "status": "new RemoteCall target; exact 24B156 kernelcache; target profile from target_profile.py; not run on hardware",
+  "status": "Terminus kernel R/W validated on a physical iPhone 14 (issue #123); exact 24B156 kernelcache; target profile from target_profile.py; no Cyanide tweak run yet",
   "machine": "iPhone14,7",
   "build": "24B156",
   "device": "iPhone 14",
   "chip": "A15",
   "hwx_cpu_subtype": 5,
-  "source": "iPhone14,7 27.2.1 24B156 IPSW kernelcache sha256 3bdfeb700abb35393b185234acc5ee95b153be8c5cbc2f55fcc01dd7f83a9b6b; target_profile.py for base addresses; carrier/template geometry follows the existing same-build A15 reference row; rcfinder draft from the matching A15 24A446 target",
+  "source": "iPhone14,7 27.2.1 24B156 IPSW kernelcache sha256 3bdfeb700abb35393b185234acc5ee95b153be8c5cbc2f55fcc01dd7f83a9b6b; target_profile.py for base addresses; carrier/template geometry follows the existing same-build A15 reference row; rcfinder draft from the matching A15 24A446 target; kernel R/W validated on hardware (issue #123, addresses matched)",
   "addresses": {
     "static_kernel_base": "0xfffffff00700c000",
     "image_size": "0x3f60000",
@@ -28,7 +28,7 @@
     "zero_h18_template"
   ],
   "remotecall": "KRWDuoRemoteCallTarget24B156A15_7 (PID hash 0xfffffff00add42d8, A15 thread/IPC, task_shared_region_slide candidate 0x648, allproc/platform policy 0)",
-  "runtime_validated": false,
+  "runtime_validated": true,
   "kernel_sha256": "3bdfeb700abb35393b185234acc5ee95b153be8c5cbc2f55fcc01dd7f83a9b6b",
   "firmware": {
     "ipsw_sha256": "ebff2c5b5f11cf3d77fae9e1e3d245548e46b741cfc39d121ba1f1e87f56f854",

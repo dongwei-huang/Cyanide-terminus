@@ -10,7 +10,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 INFO = ROOT / "Cyanide/Info.plist"
 IMPL = ROOT / "Cyanide/Localization/CyanideLanguage.m"
 
-PACKS = {
+# The in-app language picker also offers Czech. System permissions and
+# Control Center have their own, smaller set of bundled localizations.
+SYSTEM_PACKS = {
     "zh-Hans": ROOT / "Cyanide/Localization-zh-Hans.plist",
     "de": ROOT / "Cyanide/Localization-de.plist",
     "fr": ROOT / "Cyanide/Localization-fr.plist",
@@ -26,6 +28,9 @@ PACKS = {
     "vi": ROOT / "Cyanide/Localization-vi.plist",
     "ar": ROOT / "Cyanide/Localization-ar.plist",
 }
+PACKS = {**SYSTEM_PACKS, "cs": ROOT / "Cyanide/Localization-cs.plist"}
+discovered = set((ROOT / "Cyanide").glob("Localization-*.plist"))
+assert discovered == set(PACKS.values()), f"Unregistered or missing packs: {discovered ^ set(PACKS.values())}"
 REQUIRED = [
     "Home", "Packages", "Sources", "Log", "Settings", "Language",
     "Follow System", "Cancel", "OK", "Install", "File Browser",
@@ -104,10 +109,10 @@ assert '"de"' in impl, "German is not registered in the language list"
 
 info = plistlib.loads(INFO.read_bytes())
 localizations = info.get("CFBundleLocalizations") or []
-assert set(localizations) == {"en", *PACKS}, "Info.plist and language packs differ"
+assert set(localizations) == {"en", *SYSTEM_PACKS}, "Info.plist and system localizations differ"
 
 permission_keys = {key for key in info if key.endswith("UsageDescription")}
-for code in PACKS:
+for code in SYSTEM_PACKS:
     permission_path = ROOT / f"Cyanide/{code}.lproj/InfoPlist.strings"
     permission_copy = permission_path.read_text(encoding="utf-8")
     translated_keys = re.findall(r'^"([^"]+)"\s*=\s*"\S', permission_copy, re.MULTILINE)
@@ -117,7 +122,7 @@ controls = json.loads((ROOT / "CyanideControls/Localizable.xcstrings").read_text
 assert controls["sourceLanguage"] == "en"
 assert controls["strings"], "Control Center and Shortcuts catalog is empty"
 for key, item in controls["strings"].items():
-    assert set(item["localizations"]) == set(PACKS), f"Controls: incomplete {key!r}"
+    assert set(item["localizations"]) == set(SYSTEM_PACKS), f"Controls: incomplete {key!r}"
     for code, localization in item["localizations"].items():
         unit = localization["stringUnit"]
         assert unit["state"] == "translated" and unit["value"].strip(), f"Controls: {code} {key!r}"

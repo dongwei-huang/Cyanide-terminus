@@ -6,7 +6,8 @@
 #import "file_protection.h"
 #import "../LogTextView.h"
 #import "../TaskRop/RemoteCall.h"
-#import "../kexploit/kexploit_opa334.h"
+#import "../kexploit/kernel_session.h"
+#import "../kexploit/terminus_backend.h"
 #import "../kexploit/persistence.h"
 #import "../kexploit/krw.h"
 #import "../kexploit/offsets.h"
@@ -26,6 +27,7 @@
 #import <stdlib.h>
 #import <string.h>
 #import <sys/mman.h>
+#import <sys/clonefile.h>
 #import <sys/stat.h>
 #import <unistd.h>
 
@@ -36,6 +38,24 @@ static const char *kOTAOriginalPlistPath = "/var/db/com.apple.xpc.launchd/disabl
 static NSString * const kOTAMobileGestaltPath =
     @"/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache/Library/Caches/com.apple.MobileGestalt.plist";
 static const uint64_t kOTABufferSize = 65536;
+
+static NSString *gOTALastError = nil;
+
+static void ota_note_error(NSString *fmt, ...) NS_FORMAT_FUNCTION(1, 2);
+static void ota_note_error(NSString *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:ap];
+    va_end(ap);
+    gOTALastError = msg;
+    log_user("[OTA] %s\n", msg.UTF8String);
+}
+
+NSString *darksword_ota_last_error(void)
+{
+    return gOTALastError;
+}
 
 typedef struct {
     NSString *localDir;
@@ -212,7 +232,7 @@ static bool ota_vnode_chmod(const char *path, mode_t mode, const char *label)
 {
     int ret = vnode_apfs_chmod(path, mode);
     if (ret != 0) {
-        printf("[OTA] vnode chmod failed for %s path=%s mode=%o ret=%d\n",
+        log_user("[OTA] vnode chmod failed for %s path=%s mode=%o ret=%d\n",
                label, path, mode, ret);
         return false;
     }
@@ -223,7 +243,7 @@ static bool ota_vnode_chown(const char *path, uid_t uid, gid_t gid, const char *
 {
     int ret = vnode_apfs_chown(path, uid, gid);
     if (ret != 0) {
-        printf("[OTA] vnode chown failed for %s path=%s uid=%u gid=%u ret=%d\n",
+        log_user("[OTA] vnode chown failed for %s path=%s uid=%u gid=%u ret=%d\n",
                label, path, uid, gid, ret);
         return false;
     }
@@ -278,7 +298,7 @@ static bool ota_restore_dir_mode(const char *accessPath, mode_t mode, const char
         return true;
     }
     ota_set_dir_restore_record(true, mode);
-    printf("[OTA] !!! launchd plist folder mode NOT restored (want %o); will retry\n", mode);
+    log_user("[OTA] !!! launchd plist folder mode NOT restored (want %o); will retry\n", mode);
     return false;
 }
 
@@ -292,7 +312,7 @@ static mode_t ota_pending_dir_restore_mode(void)
     if (!pending) return 0;
     mode_t mode = (mode_t)[d integerForKey:kOTADirRestoreModeKey];
     if (!S_ISDIR(mode)) {
-        printf("[OTA] dropping malformed folder-restore record (mode %o)\n", mode);
+        log_user("[OTA] dropping malformed folder-restore record (mode %o)\n", mode);
         ota_set_dir_restore_record(false, 0);
         return 0;
     }
@@ -305,10 +325,11 @@ static bool ota_retry_pending_dir_restore_via(NSString *accessPath)
 {
     mode_t mode = ota_pending_dir_restore_mode();
     if (!mode) return true;
-    printf("[OTA] retrying the pending launchd folder-mode restore\n");
+    log_user("[OTA] retrying the pending launchd folder-mode restore\n");
     return ota_restore_dir_mode(accessPath.fileSystemRepresentation, mode, "pending dir restore");
 }
 
+static bool ota_retry_pending_file_restore(void);
 static bool ota_begin_launchd_dir_redirect(OTADirRedirect *redir);
 static bool ota_end_launchd_dir_redirect(OTADirRedirect *redir);
 
@@ -318,7 +339,8 @@ static bool ota_end_launchd_dir_redirect(OTADirRedirect *redir);
 // path when it is reachable, else a short-lived redirect, as a write would.
 void darksword_ota_retry_pending_dir_restore(void)
 {
-    if (!ota_pending_dir_restore_mode() || !kexploit_krw_ready()) return;
+    if (kernel_session_ready()) (void)ota_retry_pending_file_restore();
+    if (!ota_pending_dir_restore_mode() || !kernel_session_ready()) return;
     struct stat st = {0};
     if (stat(kOTAPlistDirPath, &st) == 0) {
         (void)ota_retry_pending_dir_restore_via(@(kOTAPlistDirPath));
@@ -334,11 +356,194 @@ void darksword_ota_retry_pending_dir_restore(void)
         printf("[OTA] !!! pending folder restore: redirect not undone\n");
 }
 
-static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, NSString *tempPath, NSString *dirPath)
+static NSString * const kOTAFileRestorePendingKey = @"OTAFileRestorePending";
+static NSString * const kOTAFileRestoreUidKey = @"OTAFileRestoreUid";
+static NSString * const kOTAFileRestoreGidKey = @"OTAFileRestoreGid";
+static NSString * const kOTAFileRestoreModeKey = @"OTAFileRestoreMode";
+
+static void ota_set_file_restore_record(BOOL pending, uid_t uid, gid_t gid, mode_t mode)
+{
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (pending) {
+        [d setBool:YES forKey:kOTAFileRestorePendingKey];
+        [d setInteger:(NSInteger)uid forKey:kOTAFileRestoreUidKey];
+        [d setInteger:(NSInteger)gid forKey:kOTAFileRestoreGidKey];
+        [d setInteger:(NSInteger)mode forKey:kOTAFileRestoreModeKey];
+    } else {
+        [d removeObjectForKey:kOTAFileRestorePendingKey];
+        [d removeObjectForKey:kOTAFileRestoreUidKey];
+        [d removeObjectForKey:kOTAFileRestoreGidKey];
+        [d removeObjectForKey:kOTAFileRestoreModeKey];
+    }
+    [d synchronize];
+}
+
+// Restores owner and mode of the existing disabled.plist inode (in-place write
+// never renames or creates inside launchd's folder). Pending record clears only
+// once stat() proves owner and mode are back.
+static bool ota_restore_file_attrs(const char *path, uid_t uid, gid_t gid, mode_t mode)
+{
+    struct stat st = {0};
+    if (stat(path, &st) != 0) {
+        log_user("[OTA] restore file attrs: stat failed errno=%d\n", errno);
+        return false;
+    }
+    if (st.st_uid != uid || st.st_gid != gid) {
+        (void)vnode_apfs_chown(path, uid, gid);
+    }
+    if (stat(path, &st) == 0 && (st.st_mode & 07777) != (mode & 07777)) {
+        (void)vnode_apfs_chmod(path, mode);
+    }
+    struct stat after = {0};
+    BOOL ok = (stat(path, &after) == 0 && after.st_uid == uid && after.st_gid == gid &&
+               (after.st_mode & 07777) == (mode & 07777));
+    if (ok) {
+        ota_set_file_restore_record(NO, 0, 0, 0);
+    } else {
+        log_user("[OTA] !!! disabled.plist owner/mode not fully restored (now %u:%u mode %o, want %u:%u mode %o)\n",
+                 after.st_uid, after.st_gid, after.st_mode & 07777, uid, gid, mode & 07777);
+    }
+    return ok;
+}
+
+static bool ota_retry_pending_file_restore(void)
+{
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (![d boolForKey:kOTAFileRestorePendingKey]) return true;
+    mode_t mode = (mode_t)[d integerForKey:kOTAFileRestoreModeKey];
+    uid_t uid = (uid_t)[d integerForKey:kOTAFileRestoreUidKey];
+    gid_t gid = (gid_t)[d integerForKey:kOTAFileRestoreGidKey];
+    if (!S_ISREG(mode)) {
+        ota_set_file_restore_record(NO, 0, 0, 0);
+        return true;
+    }
+    log_user("[OTA] retrying pending disabled.plist owner/mode restore\n");
+    return ota_restore_file_attrs("/private/var/db/com.apple.xpc.launchd/disabled.plist", uid, gid, mode);
+}
+
+// Writes new contents directly into the EXISTING disabled.plist inode. Some
+// sandbox profiles let a root extension read launchd's folder yet deny creating
+// a new file in it (where temp+rename must create and rename). In-place writing
+// needs write access only on the existing file: widen mode (and temporarily
+// chown only if mode widening wasn't enough), pwrite new bytes, ftruncate to
+// exact length, restore owner/mode, and verify all four daemon labels.
+static bool ota_write_disabled_plist_inplace_terminus(NSDictionary *plist, NSString *plistPath)
+{
+    const char *path = plistPath.fileSystemRepresentation;
+    int sbxW = sandbox_check(getpid(), "file-write-data",
+                             SANDBOX_FILTER_PATH | SANDBOX_CHECK_NO_REPORT, path);
+    log_user("[OTA] in-place route: sandbox_check write-data on disabled.plist = %d\n", sbxW);
+
+    NSData *origData = [NSData dataWithContentsOfFile:plistPath];
+    if (!origData || origData.length == 0) {
+        ota_note_error(@"in-place: original disabled.plist unreadable (errno %d); not overwriting", errno);
+        return false;
+    }
+    struct stat orig = {0};
+    if (stat(path, &orig) != 0 || !S_ISREG(orig.st_mode)) {
+        ota_note_error(@"in-place: stat disabled.plist failed or not a regular file (errno %d)", errno);
+        return false;
+    }
+
+    NSData *outData = [NSPropertyListSerialization dataWithPropertyList:plist
+                                                                 format:NSPropertyListBinaryFormat_v1_0
+                                                                options:0
+                                                                  error:nil];
+    if (outData.length == 0) {
+        ota_note_error(@"in-place: plist serialization failed");
+        return false;
+    }
+
+    // On-device backup of the original bytes before the inode is touched.
+    NSString *backupPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/disabled.plist.ota-backup"];
+    if (![origData writeToFile:backupPath atomically:YES]) {
+        ota_note_error(@"in-place: could not write the backup to Documents/disabled.plist.ota-backup; not overwriting");
+        return false;
+    }
+
+    ota_set_file_restore_record(YES, orig.st_uid, orig.st_gid, orig.st_mode);
+
+    BOOL widenedMode = NO, chownedToUs = NO;
+    if (access(path, R_OK | W_OK) != 0) {
+        (void)vnode_apfs_chmod(path, orig.st_mode | S_IROTH | S_IWOTH);
+        widenedMode = YES;
+    }
+    if (access(path, R_OK | W_OK) != 0) {
+        (void)vnode_apfs_chown(path, getuid(), orig.st_gid);
+        chownedToUs = YES;
+    }
+    if (access(path, R_OK | W_OK) != 0) {
+        BOOL restored = ota_restore_file_attrs(path, orig.st_uid, orig.st_gid, orig.st_mode);
+        ota_note_error(@"in-place: file still not writable after mode widen and chown (sandbox_check write=%d, mode restore=%d)",
+                       sbxW, restored);
+        return false;
+    }
+
+    bool ok = false;
+    int fd = open(path, O_WRONLY);   // no O_TRUNC: original survives a failed open
+    if (fd < 0) {
+        ota_note_error(@"in-place: open existing disabled.plist O_WRONLY failed errno=%d", errno);
+    } else {
+        const uint8_t *bytes = outData.bytes;
+        NSUInteger off = 0;
+        bool ioOK = true;
+        while (off < outData.length) {
+            ssize_t n = pwrite(fd, bytes + off, outData.length - off, (off_t)off);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) { ioOK = false; break; }
+            off += (NSUInteger)n;
+        }
+        if (ioOK && ftruncate(fd, (off_t)outData.length) != 0) ioOK = false;
+        if (ioOK && fsync(fd) != 0) ioOK = false;
+        if (!ioOK) {
+            // Best-effort rollback of the original bytes on the open descriptor.
+            NSUInteger roff = 0;
+            while (roff < origData.length) {
+                ssize_t n = pwrite(fd, (const uint8_t *)origData.bytes + roff,
+                                   origData.length - roff, (off_t)roff);
+                if (n <= 0) break;
+                roff += (NSUInteger)n;
+            }
+            (void)ftruncate(fd, (off_t)origData.length);
+            (void)fsync(fd);
+            log_user("[OTA] in-place write failed at %lu/%lu (errno=%d); rolled original back\n",
+                     (unsigned long)off, (unsigned long)outData.length, errno);
+        }
+        close(fd);
+        if (ioOK) ok = true;
+    }
+
+    BOOL attrsRestored = ota_restore_file_attrs(path, orig.st_uid, orig.st_gid, orig.st_mode);
+    (void)widenedMode; (void)chownedToUs;
+
+    BOOL verified = NO;
+    if (ok) {
+        NSData *back = [NSData dataWithContentsOfFile:plistPath];
+        NSDictionary *parsed = back ? [NSPropertyListSerialization propertyListWithData:back options:0 format:nil error:nil] : nil;
+        verified = [parsed isKindOfClass:NSDictionary.class];
+        for (NSString *label in ota_daemon_labels()) {
+            if ([parsed[label] boolValue] != [plist[label] boolValue]) verified = NO;
+        }
+    }
+
+    if (ok && verified && attrsRestored) {
+        log_user("[OTA] disabled.plist updated in place (%lu bytes, backup at Documents/disabled.plist.ota-backup)\n",
+                 (unsigned long)outData.length);
+        return true;
+    }
+    ota_note_error(@"in-place result: write=%d verified=%d attrsRestored=%d (original backup saved in Documents)",
+                   ok, verified, attrsRestored);
+    return false;
+}
+
+static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, NSString *tempPath, NSString *dirPath,
+                                     bool *replacedOut)
 {
     // dirPath is the launchd folder or this write's active redirect of it.
+    if (replacedOut) *replacedOut = false;
     if (!ota_retry_pending_dir_restore_via(dirPath)) {
-        printf("[OTA] refusing to write while an earlier folder restore is still pending\n");
+        ota_note_error(@"refusing to write: an earlier launchd folder-mode restore is still pending");
+        (void)ota_retry_pending_file_restore();
         return false;
     }
 
@@ -347,13 +552,13 @@ static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, N
                                                                 options:0
                                                                   error:nil];
     if (!outData || outData.length == 0 || outData.length > kOTABufferSize) {
-        printf("[OTA] plist serialization failed/too large len=%lu\n", (unsigned long)outData.length);
+        ota_note_error(@"plist serialization failed or too large (%lu bytes)", (unsigned long)outData.length);
         return false;
     }
 
     struct stat dirStat = {0};
     if (stat(dirPath.UTF8String, &dirStat) != 0) {
-        printf("[OTA] stat disabled.plist dir failed errno=%d\n", errno);
+        ota_note_error(@"stat disabled.plist dir failed errno=%d", errno);
         return false;
     }
 
@@ -362,6 +567,7 @@ static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, N
     mode_t finalMode = existed ? fileStat.st_mode : (S_IFREG | 0644);
     uid_t finalUid = existed ? fileStat.st_uid : 0;
     gid_t finalGid = existed ? fileStat.st_gid : 0;
+    int originalClass = cy_protection_class_of(plistPath.UTF8String);
 
     mode_t writableDirMode = dirStat.st_mode | S_IWOTH | S_IXOTH;
     bool dirModeChanged = (writableDirMode != dirStat.st_mode);
@@ -372,8 +578,9 @@ static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, N
         if (!ota_dir_mode_is(dirPath.UTF8String, writableDirMode)) {
             // Failed -- possibly after applying part or all of it: put the
             // original back (and prove it) before giving up.
-            printf("[OTA] widening the disabled.plist folder failed; restoring its mode\n");
-            (void)ota_restore_dir_mode(dirPath.UTF8String, dirStat.st_mode, "disabled.plist dir restore");
+            log_user("[OTA] widening the disabled.plist folder failed; restoring its mode\n");
+            BOOL restoredAfterWiden = ota_restore_dir_mode(dirPath.UTF8String, dirStat.st_mode, "disabled.plist dir restore");
+            ota_note_error(@"widening launchd folder to %o failed (vnode chmod returned above; dir restore ok=%d)", writableDirMode & 07777, restoredAfterWiden);
             return false;
         }
     }
@@ -382,36 +589,96 @@ static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, N
     int fd = -1;
     do {
         unlink(tempPath.UTF8String);
-        fd = open(tempPath.UTF8String, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        bool cloned = false;
+        if (existed) {
+            // A clone starts life with the original's attributes, including
+            // its data-protection class. Creating a new class-D file directly
+            // in launchd's directory is refused (the kernel silently gives the
+            // app class C instead), so cloning is the only way to keep class D
+            // while also getting a different inode from launchd's cached one.
+            if (clonefile(plistPath.UTF8String, tempPath.UTF8String, CLONE_NOFOLLOW) == 0) {
+                fd = open(tempPath.UTF8String, O_WRONLY | O_CLOEXEC);
+                if (fd >= 0) {
+                    cloned = true;
+                    log_user("[OTA] temp is an APFS clone of disabled.plist\n");
+                } else {
+                    log_user("[OTA] open cloned temp failed errno=%d; creating a new inode\n", errno);
+                    unlink(tempPath.UTF8String);
+                }
+            } else {
+                log_user("[OTA] clonefile disabled.plist failed errno=%d; creating a new inode\n", errno);
+            }
+        }
+        if (!cloned) {
+            if (originalClass > 0) {
+                fd = open_dprotected_np(tempPath.UTF8String, O_WRONLY | O_CREAT | O_EXCL,
+                                        originalClass, 0, 0644);
+                if (fd < 0)
+                    log_user("[OTA] open_dprotected_np(class %d) failed errno=%d; trying plain open\n",
+                             originalClass, errno);
+            }
+            if (fd < 0)
+                fd = open(tempPath.UTF8String, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        }
         if (fd < 0) {
-            printf("[OTA] open temp disabled.plist failed errno=%d\n", errno);
+            ota_note_error(@"open temp disabled.plist failed errno=%d (sandbox check dir write-data above)", errno);
             break;
         }
-        if (!cy_match_protection_class(fd, cy_protection_class_of(plistPath.UTF8String), "OTA")) break;
+        if (!cy_match_protection_class(fd, originalClass, "OTA")) {
+            int nowClass = fcntl(fd, F_GETPROTECTIONCLASS);
+            log_user("[OTA] temp protection class wanted=%d got=%d errno=%d\n",
+                     originalClass, nowClass, errno);
+            ota_note_error(@"matching disabled.plist data-protection class on temp file failed");
+            break;
+        }
+        if (originalClass > 0)
+            log_user("[OTA] temp file protection class %d preserved\n", originalClass);
 
         printf("[OTA] locally writing %lu bytes to temp disabled.plist\n",
                (unsigned long)outData.length);
-        if (!ota_write_all(fd, outData.bytes, outData.length)) break;
+        if (!ota_write_all(fd, outData.bytes, outData.length)) { ota_note_error(@"writing temp disabled.plist bytes failed errno=%d", errno); break; }
+        if (ftruncate(fd, (off_t)outData.length) != 0) {
+            ota_note_error(@"truncate temp disabled.plist failed errno=%d", errno);
+            break;
+        }
         if (fsync(fd) != 0) {
-            printf("[OTA] fsync temp disabled.plist failed errno=%d\n", errno);
+            ota_note_error(@"fsync temp disabled.plist failed errno=%d", errno);
             break;
         }
         if (close(fd) != 0) {
-            printf("[OTA] close temp disabled.plist failed errno=%d\n", errno);
+            ota_note_error(@"close temp disabled.plist failed errno=%d", errno);
             fd = -1;
             break;
         }
         fd = -1;
 
-        if (!ota_vnode_chown(tempPath.UTF8String, finalUid, finalGid, "temp disabled.plist")) break;
-        if (!ota_vnode_chmod(tempPath.UTF8String, finalMode, "temp disabled.plist")) break;
+        if (!ota_vnode_chown(tempPath.UTF8String, finalUid, finalGid, "temp disabled.plist")) { ota_note_error(@"APFS chown of temp disabled.plist to %u:%u failed (see [APFS-T])", finalUid, finalGid); break; }
+        if (!ota_vnode_chmod(tempPath.UTF8String, finalMode, "temp disabled.plist")) { ota_note_error(@"APFS chmod of temp disabled.plist to %o failed (see [APFS-T])", finalMode); break; }
 
         if (rename(tempPath.UTF8String, plistPath.UTF8String) != 0) {
-            printf("[OTA] rename temp disabled.plist failed errno=%d\n", errno);
+            ota_note_error(@"rename temp disabled.plist failed errno=%d", errno);
             break;
         }
 
-        printf("[OTA] disabled.plist local rename ok bytes=%lu existed=%d\n",
+        // The path now names a different inode from the one launchd may still
+        // hold from boot. Its cached write-back then lands in the old inode
+        // rather than undoing this edit on the next shutdown.
+        if (replacedOut) *replacedOut = true;
+        struct stat after = {0};
+        if (stat(plistPath.UTF8String, &after) == 0) {
+            log_user("[OTA] disabled.plist replaced inode %llu -> %llu (%lu bytes)\n",
+                     (unsigned long long)(existed ? fileStat.st_ino : 0),
+                     (unsigned long long)after.st_ino,
+                     (unsigned long)outData.length);
+        }
+        int dirfd = open(dirPath.fileSystemRepresentation, O_RDONLY | O_DIRECTORY);
+        if (dirfd >= 0) {
+            if (fsync(dirfd) != 0)
+                log_user("[OTA] warning: fsync of launchd folder failed errno=%d\n", errno);
+            close(dirfd);
+        }
+
+        log_user("[OTA] disabled.plist local rename ok bytes=%lu existed=%d\n",
                (unsigned long)outData.length, existed);
         ok = true;
     } while (0);
@@ -421,6 +688,26 @@ static bool ota_write_disabled_plist(NSDictionary *plist, NSString *plistPath, N
     }
     if (!ok) {
         unlink(tempPath.UTF8String);
+    }
+    if (ok) {
+        // The rename is atomic; still verify our values at the path now. A
+        // launchd write racing us may change unrelated labels, so compare only
+        // the entries this write was given.
+        NSData *back = [NSData dataWithContentsOfFile:plistPath];
+        NSDictionary *parsed = back ? [NSPropertyListSerialization propertyListWithData:back
+                                                                               options:0
+                                                                                format:nil
+                                                                                 error:nil] : nil;
+        BOOL verified = [parsed isKindOfClass:NSDictionary.class];
+        if (verified) {
+            for (NSString *label in plist) {
+                if (![parsed[label] isEqual:plist[label]]) { verified = NO; break; }
+            }
+        }
+        if (!verified) {
+            ota_note_error(@"atomic replace readback verification failed");
+        }
+        ok = verified;
     }
     // A launchd dir left world-writable is a failure even if the rename landed.
     if (dirModeChanged &&
@@ -717,37 +1004,9 @@ static bool ota_prepare_local_root_rw(void)
         return true;
     }
 
-    if (krw_persistence_consume_launchd_root_file_token() &&
-        check_sandbox_var_rw() == 0) {
-        printf("[OTA] launchd root file token allows /private/var read/write\n");
-        return true;
-    }
-
     if (patch_sandbox_ext() == 0 && check_sandbox_var_rw() == 0) {
         printf("[OTA] sandbox root rw patch ok\n");
         return true;
-    }
-    printf("[OTA] sandbox root rw patch failed; trying extension donors\n");
-
-    const char *donors[] = {
-        "sysdiagnosed",
-        "softwareupdateservicesd",
-        "mobile_installation_proxy",
-        "installd",
-        "cfprefsd",
-        NULL,
-    };
-
-    for (int i = 0; donors[i]; i++) {
-        if (borrow_sandbox_ext(donors[i]) != 0) {
-            continue;
-        }
-        if (check_sandbox_var_rw() == 0) {
-            printf("[OTA] borrowed sandbox extensions from %s\n", donors[i]);
-            return true;
-        }
-        printf("[OTA] borrowed %s extensions but /private/var rw is still denied\n",
-               donors[i]);
     }
 
     return false;
@@ -783,6 +1042,50 @@ static int ota_apply_labels(NSMutableDictionary *plist, bool disabled)
     return changed;
 }
 
+// Replaces the file by rename first. launchd may still hold the original inode
+// from boot; its cached write-back then lands in the old, unlinked inode
+// instead of undoing the new overrides at shutdown. The in-place writer is only
+// a fallback for profiles that deny creating a file in launchd's folder; that
+// route cannot detach launchd from its cached inode, so it is logged as such.
+// Clears gOTALastError on success. Shared by OTA and Daemons.
+static bool ota_write_plist_prefer_replace(NSMutableDictionary *plist, NSString *plistPath,
+                                           NSString *tempPath, NSString *dirPath)
+{
+    // On-device backup of the existing bytes before either writer touches it.
+    NSData *original = [NSData dataWithContentsOfFile:plistPath];
+    if (original.length) {
+        NSString *backupPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/disabled.plist.ota-backup"];
+        if (![original writeToFile:backupPath atomically:YES]) {
+            ota_note_error(@"could not write the backup to Documents/disabled.plist.ota-backup; not overwriting");
+            return false;
+        }
+    }
+
+    bool replaced = false;
+    bool ok = ota_write_disabled_plist(plist, plistPath, tempPath, dirPath, &replaced);
+    if (ok) {
+        gOTALastError = nil;
+        return true;
+    }
+    if (replaced) {
+        // The new inode is already at the path. Falling back to an in-place
+        // write would put back the stale-inode problem this path avoids.
+        log_user("[OTA] atomic replace landed, but its verification/cleanup reported a problem; not retrying in place\n");
+        return false;
+    }
+    log_user("[OTA] atomic replace failed (%s); trying in-place fallback\n", gOTALastError.UTF8String ?: "unknown");
+    if (terminus_backend_is_active()) {
+        (void)ota_retry_pending_file_restore();
+        if (ota_write_disabled_plist_inplace_terminus(plist, plistPath)) {
+            gOTALastError = nil;
+            log_user("[OTA] WARNING: in-place fallback used; launchd may restore its cached overrides on shutdown\n");
+            return true;
+        }
+        log_user("[OTA] in-place fallback failed too (%s)\n", gOTALastError.UTF8String ?: "unknown");
+    }
+    return false;
+}
+
 // *noRootAccess (optional) is set when /private/var rw couldn't be prepared,
 // i.e. nothing was attempted and the redirect route is still worth trying.
 static bool ota_set_local_with_launchd_krw(bool disabled, bool *noRootAccess)
@@ -792,7 +1095,7 @@ static bool ota_set_local_with_launchd_krw(bool disabled, bool *noRootAccess)
            disabled ? "disabling" : "enabling");
 
     if (!ota_prepare_local_root_rw()) {
-        printf("[OTA] unable to get local /private/var rw access\n");
+        ota_note_error(@"unable to get local /private/var root read/write sandbox access");
         if (noRootAccess) *noRootAccess = true;
         return false;
     }
@@ -810,24 +1113,20 @@ static bool ota_set_local_with_launchd_krw(bool disabled, bool *noRootAccess)
         return true;
     }
 
-    return ota_write_disabled_plist(plist, plistPath, tempPath, dirPath);
+    return ota_write_plist_prefer_replace(plist, plistPath, tempPath, dirPath);
 }
 
 int darksword_ota_read_disabled(void)
 {
-    if (!kexploit_krw_ready()) {
-        printf("[OTA] refusing status read: KRW is not active/recovered\n");
-        return -1;
-    }
     if (!ota_prepare_local_root_rw()) {
-        printf("[OTA] status read: no /private/var read access\n");
-        return -1;
+        log_user("[OTA] status read: no /private/var read access\n");
+        return -2;
     }
 
     // Strict: unreadable/corrupt is unknown (-1), never "enabled (stock)".
     NSMutableDictionary *plist = ota_read_disabled_plist_strict(@(kOTAOriginalPlistPath));
     if (!plist) {
-        printf("[OTA] status read: disabled.plist unreadable/corrupt\n");
+        log_user("[OTA] status read: disabled.plist unreadable/corrupt\n");
         return -1;
     }
     int total = 0, blocked = 0;
@@ -843,12 +1142,8 @@ int darksword_ota_read_disabled(void)
 
 NSDictionary<NSString *, id> *launchd_disabled_read(void)
 {
-    if (!kexploit_krw_ready()) {
-        printf("[DAEMONS] refusing read: KRW is not active/recovered\n");
-        return nil;
-    }
     if (!ota_prepare_local_root_rw()) {
-        printf("[DAEMONS] read: no /private/var read access\n");
+        log_user("[DAEMONS] read: no /private/var read access (root tokens failed; see [SBX-T])\n");
         return nil;
     }
     return ota_read_disabled_plist_strict(@(kOTAOriginalPlistPath));
@@ -858,7 +1153,7 @@ NSDictionary<NSString *, id> *launchd_disabled_read(void)
 // writable, otherwise through the launchd directory redirect.
 bool launchd_disabled_apply(NSDictionary<NSString *, NSNumber *> *changes)
 {
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[DAEMONS] refusing plist edit: KRW is not active/recovered\n");
         return false;
     }
@@ -899,8 +1194,8 @@ bool launchd_disabled_apply(NSDictionary<NSString *, NSNumber *> *changes)
             if (enablesOTA) (void)ota_enable_cleanup_best_effort();
             return true;
         }
-        bool ok = ota_write_disabled_plist(plist, plistPath, tempPath, dirPath);
-        printf("[DAEMONS] local disabled.plist write result=%d\n", ok);
+        bool ok = ota_write_plist_prefer_replace(plist, plistPath, tempPath, dirPath);
+        log_user("[DAEMONS] local disabled.plist write result=%d\n", ok);
         if (ok && enablesOTA) (void)ota_enable_cleanup_best_effort();
         return ok;
     }
@@ -914,7 +1209,7 @@ bool launchd_disabled_apply(NSDictionary<NSString *, NSNumber *> *changes)
     NSString *tempPath = [redir.localDir stringByAppendingPathComponent:@(kOTAPlistTempFileName)];
     NSMutableDictionary *plist = ota_read_disabled_plist_strict(plistPath);
     bool ok = plist && (mutate(plist) == 0 ||
-                        ota_write_disabled_plist(plist, plistPath, tempPath, redir.localDir));
+                        ota_write_disabled_plist(plist, plistPath, tempPath, redir.localDir, NULL));
     if (!ota_end_launchd_dir_redirect(&redir)) ok = false;
     printf("[DAEMONS] redirected disabled.plist write result=%d\n", ok);
     if (ok && enablesOTA) (void)ota_enable_cleanup_best_effort();
@@ -923,9 +1218,14 @@ bool launchd_disabled_apply(NSDictionary<NSString *, NSNumber *> *changes)
 
 bool darksword_ota_set_disabled(bool disabled)
 {
-    if (!kexploit_krw_ready()) {
-        printf("[OTA] refusing plist edit: KRW is not active/recovered\n");
-        log_user("[OTA] Failed: kernel recovery is not active. Run the chain first.\n");
+    if (!kernel_session_ready()) {
+        ota_note_error(@"refusing plist edit: KRW is not active/recovered. Run the chain first.");
+        return false;
+    }
+    if (disabled && !daemon_catalog_ota_disable_supported()) {
+        ota_note_error(@"iOS 27 force-enables the Software Update daemons "
+                       @"(DisableAllowed=false); launchd ignores the disabled entries.");
+        printf("[OTA] refusing disable: a Software Update job is force-enabled by this iOS\n");
         return false;
     }
 
@@ -940,7 +1240,7 @@ bool darksword_ota_set_disabled(bool disabled)
         }
     }
 
-    if (disabled || !krw_persistence_launchd_holds_krw()) {
+    if (disabled || !krw_persistence_helper_available()) {
         // Live KRW: try direct /private/var access first for both directions.
         bool noRootAccess = false;
         bool plistOK = ota_set_local_with_launchd_krw(disabled, &noRootAccess);
@@ -991,7 +1291,7 @@ bool darksword_ota_set_disabled(bool disabled)
             break;
         }
 
-        plistOK = ota_write_disabled_plist(plist, plistPath, tempPath, redir.localDir);
+        plistOK = ota_write_disabled_plist(plist, plistPath, tempPath, redir.localDir, NULL);
     } while (0);
 
     if (!ota_end_launchd_dir_redirect(&redir)) {

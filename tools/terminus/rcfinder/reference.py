@@ -24,6 +24,7 @@ TARGET_DEVICES = {
     "24A446H18Phone16": [("iPhone16,1", "24A446"), ("iPhone16,2", "24A446")],
     "24B156A13": [("iPhone12,3", "24B156")],
     "24B156H18": [("iPhone18,1", "24B156"), ("iPhone18,2", "24B156")],
+    "24B156H18_3": [("iPhone18,3", "24B156")],
     "24B156H18Air": [("iPhone18,4", "24B156")],
     "24A446H18Air": [("iPhone18,4", "24A446")],
     "24A446H17Phone17_5": [("iPhone17,5", "24A446")],
@@ -34,7 +35,7 @@ TARGET_DEVICES = {
     "24A446H18Phone14": [("iPhone14,2", "24A446"), ("iPhone14,3", "24A446")],
     "24A446H18Phone14_7": [("iPhone14,7", "24A446"), ("iPhone14,8", "24A446")],
     "24A446H18Phone14_6": [("iPhone14,6", "24A446")],
-    "24A446Phone12": [("iPhone13,2", "24A446"), ("iPhone13,3", "24A446")],
+    "24A446H13Phone13_3": [("iPhone13,2", "24A446"), ("iPhone13,3", "24A446")],
     "24A446Phone15": [("iPhone15,4", "24A446")],
     "24A446Phone14Pro": [("iPhone15,2", "24A446"), ("iPhone15,3", "24A446")],
 }

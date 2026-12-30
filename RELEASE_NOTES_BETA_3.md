@@ -8,7 +8,7 @@ The app shows this beta as version 2.0.2. Beta 2 was 2.0.1.
 
 **Before you update:** restart your iPhone, then install Beta 3 over Beta 2.
 
-**On iOS 17, 18 or 26?** Stay on [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2). Beta 3 only runs on iOS 27.
+**On iOS 17.0 – 18.7.1 or 26.0 – 26.0.1?** Use [Cyanide 1.x](https://github.com/kolbicz/Cyanide/releases/latest) instead. Beta 3 only runs on iOS 27.
 
 ## Supported iPhones on iOS 27
 
@@ -81,7 +81,7 @@ If your iPhone is in the "not confirmed" table, start with one simple tweak, suc
 
 ## Credits
 
-iOS 27 support is built on [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team. See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for the full list. The file tools use `hotd0g` from [WQ Files](https://github.com/kolbicz/WQFiles). Cyanide's Terminus code is under GPL-3.0 and the rest is under AGPL-3.0. You can read both licenses in the app under Settings → About → Licenses.
+iOS 27 support is built on [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team. See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for the full list. The file tools use [hotd0g](https://github.com/lostfnm/hotd0g) by Simon Münch (lostfnm), through its version in [WQ Files](https://github.com/kolbicz/WQFiles). Cyanide's Terminus code is under GPL-3.0 and the rest is under AGPL-3.0. You can read both licenses in the app under Settings → About → Licenses.
 
 New device support in this beta also builds on work by:
 

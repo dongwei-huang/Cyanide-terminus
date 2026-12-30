@@ -12,6 +12,7 @@
 #import <unistd.h>
 #import "../LogTextView.h"
 #import "sb_walk.h"
+#import "preference_switches.h"
 #import <errno.h>
 #import <signal.h>
 #import <stdlib.h>
@@ -45,7 +46,7 @@ static bool ds_use_applib_a13_fastpath(void)
 // Numbers are hex strings: signed IMPs don't fit a plist integer.
 static NSString *const kDSJournalKey = @"CyanideDarkSwordUndo";
 static NSString *const kDSTweakNames[DSTweakCount] = {
-    @"applib", @"flyin", @"dots", @"wake", @"backlight", @"doubletap", @"drag",
+    @"applib", @"flyin", @"dots", @"wake", @"backlight", @"doubletap", @"drag", @"dockbg", @"pagedots",
 };
 static int g_ds_journal_tweak = -1;
 
@@ -955,6 +956,205 @@ static int ds_dots_refresh_icons(void)
     return refreshed;
 }
 
+// 0 when there is no such dock (iPad, or the iPad Dock tweak).
+static uint64_t ds_root_folder_view(void)
+{
+    uint64_t ctrl = r_msg2_main(r_class("SBIconController"), "sharedInstance", 0, 0, 0, 0);
+    uint64_t mgr = r_is_objc_ptr(ctrl) ? r_msg2_main(ctrl, "iconManager", 0, 0, 0, 0) : 0;
+    uint64_t root = r_is_objc_ptr(mgr) ? r_msg2_main(mgr, "rootFolderController", 0, 0, 0, 0) : 0;
+    uint64_t rootView = r_is_objc_ptr(root) ? r_msg2_main(root, "rootFolderView", 0, 0, 0, 0) : 0;
+    return r_is_objc_ptr(rootView) ? rootView : 0;
+}
+
+static uint64_t ds_dock_view(void)
+{
+    uint64_t rootView = ds_root_folder_view();
+    uint64_t dock = rootView && r_responds_main(rootView, "dockView")
+        ? r_msg2_main(rootView, "dockView", 0, 0, 0, 0) : 0;
+    return r_is_objc_ptr(dock) && r_responds_main(dock, "backgroundView") &&
+           r_responds_main(dock, "dockListView") ? dock : 0;
+}
+
+// Diagnostic: the views from the icons up to the window.
+static void ds_log_dock_parents(uint64_t icons, uint64_t glass)
+{
+    uint64_t view = icons;
+    for (int i = 0; i < 6 && r_is_objc_ptr(view); i++) {
+        char name[96];
+        ds_read_class_name(view, name, sizeof(name));
+        printf("[DST:DOCK] icons+%d %s 0x%llx%s\n", i, name, view, view == glass ? " (glass)" : "");
+        view = r_msg2_main(view, "superview", 0, 0, 0, 0);
+    }
+}
+
+static void ds_update_dock_view(uint64_t dock)
+{
+    // Corner radius, and the light/dark look the icons take from the view.
+    if (r_responds_main(dock, "_updateCornerRadii")) r_msg2_main(dock, "_updateCornerRadii", 0, 0, 0, 0);
+    if (r_responds_main(dock, "_updateBackgroundUserInterfaceStyle"))
+        r_msg2_main(dock, "_updateBackgroundUserInterfaceStyle", 0, 0, 0, 0);
+}
+
+// Clearing the glass from its view (_setBackground: with nil) ran without an
+// error but left it on screen. So do what -[SBDockView initWithDockListView:
+// forSnapshot:] does, minus the glass: a plain UIView in _glassView with the
+// icons in it. The dock lays that view out like the one it replaces.
+static bool ds_replace_dock_glass_view(uint64_t dock, uint64_t glass, uint64_t icons)
+{
+    uint64_t name = ds_ivar_name_ptr("_glassView");
+    uint64_t ivar = name ? r_dlsym_call(R_TIMEOUT, "class_getInstanceVariable",
+                                        ds_object_class(dock), name, 0, 0, 0, 0, 0, 0) : 0;
+    uint64_t held = ivar ? r_dlsym_call(R_TIMEOUT, "object_getIvar", dock, ivar, 0, 0, 0, 0, 0, 0) : 0;
+    if (!held || held != glass) {
+        printf("[DST:DOCK] _glassView 0x%llx, backgroundView 0x%llx\n", held, glass);
+        log_user("[DOCK] This iOS version draws the dock in a way Cyanide doesn't know. Nothing was changed.\n");
+        return false;
+    }
+    uint64_t plain = r_msg2_main(r_class("UIView"), "new", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(plain) || !r_last_main_ok()) return false;
+
+    // Before the icons: the glass view is the dock's only other subview.
+    r_msg2_main(dock, "addSubview:", plain, 0, 0, 0);
+    if (!r_last_main_ok()) return false;
+    // Retains the new view and gives up the old one, which its superview still
+    // holds until it is removed on the main thread below.
+    r_dlsym_call(R_TIMEOUT, "object_setIvarWithStrongDefault", dock, ivar, plain, 0, 0, 0, 0, 0);
+    if (r_msg2_main(dock, "backgroundView", 0, 0, 0, 0) != plain) {
+        r_msg2_main(plain, "removeFromSuperview", 0, 0, 0, 0);
+        printf("[DST:DOCK] could not swap the glass view\n");
+        return false;
+    }
+    r_msg2_main(plain, "addSubview:", icons, 0, 0, 0);
+    if (r_msg2_main(icons, "superview", 0, 0, 0, 0) != plain) {
+        // The icons are still in the glass view: keep that one.
+        r_dlsym_call(R_TIMEOUT, "object_setIvarWithStrongDefault", dock, ivar, glass, 0, 0, 0, 0, 0);
+        r_msg2_main(plain, "removeFromSuperview", 0, 0, 0, 0);
+        printf("[DST:DOCK] could not move the icons\n");
+        return false;
+    }
+    r_msg2_main(glass, "removeFromSuperview", 0, 0, 0, 0);
+    bool ok = r_last_main_ok();
+    r_msg2_main(dock, "setNeedsLayout", 0, 0, 0, 0);
+    r_msg2_main(dock, "layoutIfNeeded", 0, 0, 0, 0);
+    ok = ok && r_last_main_ok();
+    ds_update_dock_view(dock);
+    ds_log_dock_parents(icons, glass);
+    return ok;
+}
+
+static bool ds_set_dock_background_hidden(bool hidden)
+{
+    uint64_t dock = ds_dock_view();
+    uint64_t view = dock ? r_msg2_main(dock, "backgroundView", 0, 0, 0, 0) : 0;
+    uint64_t icons = dock ? r_msg2_main(dock, "dockListView", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(view) || !r_is_objc_ptr(icons)) {
+        log_user("[DOCK] This Home Screen has no dock background to change.\n");
+        return false;
+    }
+
+    if (!r_responds_main(dock, "_applyGlass")) {
+        // Before the glass dock: a view of its own behind the icons.
+        r_msg2_main(view, "setHidden:", hidden ? 1 : 0, 0, 0, 0);
+        bool now = r_msg2_main(view, "isHidden", 0, 0, 0, 0) & 1;
+        bool ok = r_last_main_ok() && now == hidden;
+        printf("[DST:DOCK] separate background 0x%llx hidden=%d wanted=%d\n", view, now, hidden);
+        return ok;
+    }
+
+    // iOS 27: SBDockView adds the icons to the glass view, so hiding it hides
+    // them too. Go by the class, not by isDescendantOfView: that answered NO
+    // on a 17 Pro Max whose icons did disappear with the view.
+    if (!hidden) {
+        // The undo has put iOS's own methods back by now. This gives the view
+        // the dock has, the plain one below included, its glass.
+        r_msg2_main(dock, "_applyGlass", 0, 0, 0, 0);
+        bool ok = r_last_main_ok();
+        ds_update_dock_view(dock);
+        printf("[DST:DOCK] glass put back=%d\n", ok);
+        return ok;
+    }
+    ds_log_dock_parents(icons, view);
+    // iOS sets the glass again when light/dark changes: make that do nothing.
+    bool kept = ds_force_method_zero("UIView", "sbh_applyDockGlassWithUserInterfaceStyle:") &&
+                ds_force_method_zero("UIView", "sbh_applyDockGlassWithGrouping:userInterfaceStyle:");
+#if CYANIDE_LIQUID_GLASS_AVAILABLE
+    // _applyGlass too: with "Dock Without Glass" it paints that view grey.
+    kept = kept && ds_force_method_zero("SBDockView", "_applyGlass");
+#endif
+    bool ok = ds_replace_dock_glass_view(dock, view, icons);
+    printf("[DST:DOCK] glass view replaced=%d stays removed=%d\n", ok, kept);
+    return ok && kept;
+}
+
+bool darksword_tweak_hide_dock_background_in_session(void)
+{
+    darksword_journal_begin(DSTweakDockBackground);
+    // Before the change, so an interrupted one can still be undone.
+    ds_journal_record(@"x", 1, 0, 0, 0, 0, 0);
+    return ds_set_dock_background_hidden(true);
+}
+
+// An empty mask: nothing in the view is drawn, but it still gets touches.
+// Hiding the view, or alpha 0, also ends the fast swipe along the dots.
+static bool ds_set_view_masked(uint64_t view, bool masked)
+{
+    uint64_t layer = r_msg2_main(view, "layer", 0, 0, 0, 0);
+    uint64_t name = r_nsstr_retained("CyanideHidden");
+    if (!r_is_objc_ptr(layer) || !name) return false;
+    uint64_t mask = r_msg2_main(layer, "mask", 0, 0, 0, 0);
+    uint64_t maskName = r_is_objc_ptr(mask) ? r_msg2_main(mask, "name", 0, 0, 0, 0) : 0;
+    bool ours = r_is_objc_ptr(maskName) && (r_msg2_main(maskName, "isEqualToString:", name, 0, 0, 0) & 0xff);
+    bool ok = true;
+    if (mask && !ours) {
+        ok = !masked;                       // iOS's own mask: leave it alone
+    } else if (masked && !ours) {
+        uint64_t empty = r_msg2_main(r_class("CALayer"), "new", 0, 0, 0, 0);
+        ok = r_is_objc_ptr(empty);
+        if (ok) {
+            r_msg2_main(empty, "setName:", name, 0, 0, 0);
+            r_msg2_main(layer, "setMask:", empty, 0, 0, 0);
+            ok = r_msg2_main(layer, "mask", 0, 0, 0, 0) == empty;
+            r_msg2_main(empty, "release", 0, 0, 0, 0);
+        }
+    } else if (!masked && ours) {
+        r_msg2_main(layer, "setMask:", 0, 0, 0, 0);
+        ok = r_last_main_ok() && r_msg2_main(layer, "mask", 0, 0, 0, 0) == 0;
+    }
+    r_msg2_main(name, "release", 0, 0, 0, 0);
+    return ok && r_last_main_ok();
+}
+
+static bool ds_set_page_dots_hidden(bool hidden)
+{
+    uint64_t rootView = ds_root_folder_view();
+    uint64_t accessory = rootView && r_responds_main(rootView, "scrollAccessoryView")
+        ? r_msg2_main(rootView, "scrollAccessoryView", 0, 0, 0, 0) : 0;
+    // SpringBoard's own way to the dots inside the page control. Not -[
+    // SBRootFolderView setPageControlHidden:], which hides the Search button too.
+    uint64_t dots = r_is_objc_ptr(accessory) && r_responds_main(accessory, "_pageIndicatorsView")
+        ? r_msg2_main(accessory, "_pageIndicatorsView", 0, 0, 0, 0) : 0;
+    char name[96] = "";
+    if (r_is_objc_ptr(dots)) ds_read_class_name(dots, name, sizeof(name));
+    printf("[DST:PAGEDOTS] %s 0x%llx hidden=%d\n", name[0] ? name : "none", dots, hidden);
+    if (!strstr(name, "Indicator")) {
+        log_user("[PAGEDOTS] This iOS version draws the page dots in a way Cyanide doesn't know. Nothing was changed.\n");
+        return false;
+    }
+    bool ok = ds_set_view_masked(dots, hidden);
+    // An earlier test build hid the view itself.
+    r_msg2_main(dots, "setHidden:", 0, 0, 0, 0);
+    printf("[DST:PAGEDOTS] masked=%d ok=%d\n", hidden, ok);
+    return ok && r_last_main_ok();
+}
+
+bool darksword_tweak_hide_page_dots_in_session(void)
+{
+    darksword_journal_begin(DSTweakPageDots);
+    // Before the change, so an interrupted one can still be undone.
+    ds_journal_record(@"x", 1, 0, 0, 0, 0, 0);
+    return ds_set_page_dots_hidden(true);
+}
+
 bool darksword_tweak_hide_new_app_dots_in_session(void)
 {
     darksword_journal_begin(DSTweakNewAppDots);
@@ -1119,6 +1319,8 @@ typedef struct {
     double height;
 } DSTCGRect;
 
+typedef struct { double x, y; } DSTCGPoint;
+
 static bool ds_object_class_name(uint64_t obj, char *out, size_t outLen)
 {
     if (!r_is_objc_ptr(obj) || !out || outLen < 2) return false;
@@ -1135,6 +1337,28 @@ static bool ds_object_class_name(uint64_t obj, char *out, size_t outLen)
     return readOK && out[0] != '\0';
 }
 
+// The iPad's Home Screen rotates, and iOS 27 doesn't reliably resize the tap
+// catcher with its page. One that fits a portrait page leaves the right side
+// uncovered in landscape. So on iPad it is a square of the page's longer side:
+// it covers both, and the page never passes on touches outside itself.
+static bool ds_is_ipad(void)
+{
+    static int ipad = -1;
+    if (ipad < 0) {
+        char machine[32] = {0};
+        size_t size = sizeof(machine) - 1;
+        ipad = sysctlbyname("hw.machine", machine, &size, NULL, 0) == 0 &&
+               strncmp(machine, "iPad", 4) == 0;
+    }
+    return ipad == 1;
+}
+
+static DSTCGRect ds_catcher_rect(DSTCGRect bounds)
+{
+    if (ds_is_ipad()) bounds.width = bounds.height = fmax(bounds.width, bounds.height);
+    return bounds;
+}
+
 static bool ds_set_view_frame_to_bounds(uint64_t view, uint64_t parent)
 {
     DSTCGRect bounds = {0};
@@ -1142,6 +1366,7 @@ static bool ds_set_view_frame_to_bounds(uint64_t view, uint64_t parent)
                                 NULL, 0, NULL, 0, NULL, 0, NULL, 0)) {
         return false;
     }
+    bounds = ds_catcher_rect(bounds);
     r_msg2_main_raw(view, "setFrame:",
                     &bounds, sizeof(bounds),
                     NULL, 0, NULL, 0, NULL, 0);
@@ -1278,8 +1503,10 @@ static DTLockOutcome ds_install_double_tap_catcher(uint64_t parent,
         }
     }
 
-    DTLockOutcome outcome = ds_install_double_tap_on_view(catcher, sb, selLock,
-                                                          gestureAssocKey, tag, verbose);
+    // Without a gesture key the parent's own recognizer gets the taps.
+    DTLockOutcome outcome = gestureAssocKey ?
+        ds_install_double_tap_on_view(catcher, sb, selLock, gestureAssocKey, tag, verbose) :
+        DTLockOutcomeInstalled;
     if (outcome == DTLockOutcomeFailed) {
         r_msg2_main(catcher, "removeFromSuperview", 0, 0, 0, 0);
         return outcome;
@@ -1452,6 +1679,22 @@ static uint64_t ds_cover_sheet_main_page_view(uint64_t window)
     return r_msg2_main(mainPage, "view", 0, 0, 0, 0);
 }
 
+// The Lock Screen page ignores taps on itself and only passes on those on its
+// subviews. On iPad the notification list doesn't fill the page, so a tap in a
+// corner never reached the page's recognizer. A clear view behind everything
+// else takes those taps; as a subview it hands them to that recognizer. The
+// refit below gives it its size.
+static uint64_t gDSLockPage = 0;   // set by the install, used by its refit
+
+static bool ds_install_lock_page_filler(uint64_t page, uint64_t catcherAssocKey)
+{
+    if (!ds_is_ipad() || !r_is_objc_ptr(page)) return true;
+    if (ds_install_double_tap_catcher(page, 0, 0, catcherAssocKey, 0,
+                                      "lockscreen filler", true) == DTLockOutcomeFailed) return false;
+    gDSLockPage = page;
+    return true;
+}
+
 static bool ds_remove_double_tap_from_view(uint64_t view, uint64_t assocKey, const char *tag)
 {
     if (!r_is_objc_ptr(view) || !assocKey) return false;
@@ -1465,6 +1708,173 @@ static bool ds_remove_double_tap_from_view(uint64_t view, uint64_t assocKey, con
                  view, assocKey, 0, 0, 0, 0, 0, 0);
     printf("[DST:LOCK] removed window-level recognizer from %s view=0x%llx\n",
            tag ? tag : "view", view);
+    return true;
+}
+
+static void ds_remove_catcher_from_list(uint64_t list, uint64_t catcherAssocKey, uint64_t gestureAssocKey,
+                                        int *removed)
+{
+    if (!r_is_objc_ptr(list)) return;
+    uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                    list, catcherAssocKey, 0, 0, 0, 0, 0, 0);
+    if (!r_is_objc_ptr(catcher)) return;
+    (void)ds_remove_double_tap_from_view(catcher, gestureAssocKey, "home page catcher");
+    r_msg2_main(catcher, "removeFromSuperview", 0, 0, 0, 0);
+    // The association held the last reference besides the superview.
+    r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject",
+                 list, catcherAssocKey, 0, 1, 0, 0, 0, 0);
+    (*removed)++;
+}
+
+static void ds_remove_page_catchers(uint64_t catcherAssocKey, uint64_t gestureAssocKey, int *removed)
+{
+    uint64_t clsIC = r_class("SBIconController");
+    uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
+    if (r_is_objc_ptr(rootFC) &&
+        r_responds(rootFC, "iconListViewCount") && r_responds(rootFC, "iconListViewAtIndex:")) {
+        uint64_t count = r_msg2_main(rootFC, "iconListViewCount", 0, 0, 0, 0);
+        if (count > 32) count = 32;
+        for (uint64_t i = 0; i < count; i++) {
+            uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
+            ds_remove_catcher_from_list(list, catcherAssocKey, gestureAssocKey, removed);
+        }
+    }
+    if (r_is_objc_ptr(rootFC) && r_responds(rootFC, "iconListViews")) {
+        uint64_t lists = r_msg2_main_retained(rootFC, "iconListViews");
+        uint64_t items[48];
+        int n = r_array_items_of_class(lists, 0, items, 48);
+        for (int i = 0; i < n; i++) {
+            ds_remove_catcher_from_list(items[i], catcherAssocKey, gestureAssocKey, removed);
+        }
+        if (r_is_objc_ptr(lists)) r_release(lists);
+    }
+}
+
+// ---- Double tap to lock: one gesture for the whole Home Screen ----
+//
+// A catcher per page is lost when iOS rebuilds the pages, for example after an
+// app was installed. So the gesture goes on the Home Screen's own view, which
+// stays until a respring. There it also gets the taps on icons and widgets.
+// Apple's long press for editing sits on the same view and has a filter that
+// leaves those out: -[SBHomeScreenController gestureRecognizer:shouldReceiveTouch:].
+// It only filters the gesture in its _longPressToEditGestureRecognizer. So our
+// gesture's delegate is a bare object of that class, never initialized, with
+// our gesture in that field and the real icon manager and window scene, the
+// only fields the filter needs. It is never released, so it never deallocates.
+// Read in SpringBoard of iOS 26.3, 27.0.1 and 27.2.1.
+static const char *const kDSHomeTapKey = "darkswordDoubleTapLockHomeScreen";
+
+static uint64_t ds_home_screen_controller(void)
+{
+    uint64_t scene = r_main_window_scene();
+    if (!r_is_objc_ptr(scene) || !r_responds(scene, "homeScreenController")) return 0;
+    uint64_t controller = r_msg2_main(scene, "homeScreenController", 0, 0, 0, 0);
+    uint64_t cls = r_class("SBHomeScreenController");
+    if (!r_is_objc_ptr(controller) || !r_is_objc_ptr(cls)) return 0;
+    return r_msg2(controller, "isKindOfClass:", cls, 0, 0, 0) & 0xff ? controller : 0;
+}
+
+static uint64_t ds_home_screen_view(uint64_t controller)
+{
+    if (!r_is_objc_ptr(controller) || !r_responds(controller, "homeScreenViewController")) return 0;
+    uint64_t vc = r_msg2_main(controller, "homeScreenViewController", 0, 0, 0, 0);
+    return r_is_objc_ptr(vc) ? r_msg2_main(vc, "view", 0, 0, 0, 0) : 0;
+}
+
+// The gesture on the Home Screen's view, or 0.
+static uint64_t ds_home_tap(uint64_t *viewOut)
+{
+    uint64_t view = ds_home_screen_view(ds_home_screen_controller());
+    uint64_t key = r_sel(kDSHomeTapKey);
+    if (viewOut) *viewOut = view;
+    if (!r_is_objc_ptr(view) || !key) return 0;
+    uint64_t gr = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject", view, key, 0, 0, 0, 0, 0, 0);
+    return r_is_objc_ptr(gr) ? gr : 0;
+}
+
+static bool ds_set_object_ivar(uint64_t obj, uint64_t cls, const char *name, uint64_t value)
+{
+    uint64_t str = r_alloc_str(name);
+    uint64_t ivar = str ? r_dlsym_call(R_TIMEOUT, "class_getInstanceVariable", cls, str, 0, 0, 0, 0, 0, 0) : 0;
+    if (str) r_free(str);
+    if (!ivar) return false;
+    r_dlsym_call(R_TIMEOUT, "object_setIvar", obj, ivar, value, 0, 0, 0, 0, 0);
+    return r_last_call_ok();
+}
+
+static bool ds_install_home_tap(uint64_t sb, uint64_t selLock)
+{
+    uint64_t view = 0;
+    if (ds_home_tap(&view)) {
+        printf("[DST:LOCK] Home Screen gesture already installed\n");
+        return true;
+    }
+    uint64_t real = ds_home_screen_controller();
+    uint64_t cls = r_class("SBHomeScreenController");
+    uint64_t key = r_sel(kDSHomeTapKey);
+    if (!r_is_objc_ptr(view) || !real || !key ||
+        !r_responds(real, "gestureRecognizer:shouldReceiveTouch:") ||
+        !r_responds(real, "iconManager") || !r_responds(real, "windowScene")) {
+        printf("[DST:LOCK] Home Screen gesture: not available on this build\n");
+        return false;
+    }
+    uint64_t apple = r_ivar_value(real, "_longPressToEditGestureRecognizer");
+    uint64_t iconManager = r_msg2_main(real, "iconManager", 0, 0, 0, 0);
+    uint64_t scene = r_msg2_main(real, "windowScene", 0, 0, 0, 0);
+    // Apple's own gesture must use this filter on this view.
+    if (!r_is_objc_ptr(apple) || !r_is_objc_ptr(iconManager) || !r_is_objc_ptr(scene) ||
+        r_msg2_main(apple, "delegate", 0, 0, 0, 0) != real ||
+        r_msg2_main(apple, "view", 0, 0, 0, 0) != view) {
+        printf("[DST:LOCK] Home Screen gesture: Apple's long press isn't set up as expected\n");
+        return false;
+    }
+
+    uint64_t clsGR = r_class("UITapGestureRecognizer");
+    uint64_t gr = r_is_objc_ptr(clsGR) ? r_msg2(clsGR, "alloc", 0, 0, 0, 0) : 0;
+    gr = r_is_objc_ptr(gr) ? r_msg2(gr, "initWithTarget:action:", sb, selLock, 0, 0) : 0;
+    uint64_t filter = r_dlsym_call(R_TIMEOUT, "class_createInstance", cls, 0, 0, 0, 0, 0, 0, 0);
+    // Read back: without the filter, a double tap on an icon would lock.
+    if (!r_is_objc_ptr(gr) || !r_is_objc_ptr(filter) ||
+        !ds_set_object_ivar(filter, cls, "_iconManager", iconManager) ||
+        !ds_set_object_ivar(filter, cls, "_windowScene", scene) ||
+        !ds_set_object_ivar(filter, cls, "_longPressToEditGestureRecognizer", gr) ||
+        r_ivar_value(filter, "_longPressToEditGestureRecognizer") != gr ||
+        r_msg2_main(filter, "iconManager", 0, 0, 0, 0) != iconManager ||
+        r_msg2_main(filter, "windowScene", 0, 0, 0, 0) != scene) {
+        printf("[DST:LOCK] Home Screen gesture: filter could not be set up\n");
+        return false;
+    }
+
+    r_msg2(gr, "setNumberOfTapsRequired:", 2, 0, 0, 0);
+    r_msg2(gr, "setCancelsTouchesInView:", 0, 0, 0, 0);
+    r_msg2(gr, "setDelaysTouchesEnded:", 0, 0, 0, 0);
+    r_msg2(gr, "setDelegate:", filter, 0, 0, 0);
+    if (r_msg2(gr, "delegate", 0, 0, 0, 0) != filter) {
+        printf("[DST:LOCK] Home Screen gesture: filter not accepted\n");
+        return false;
+    }
+    // Recorded first: if the reply is lost, undo still finds it.
+    r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject", view, key, gr, 1, 0, 0, 0, 0);
+    if (!r_last_call_ok()) return false;
+    r_msg2_main(view, "addGestureRecognizer:", gr, 0, 0, 0);
+    if (ds_view_has_recognizer(view, gr) != 1) {
+        printf("[DST:LOCK] Home Screen gesture: not attached\n");
+        r_msg2_main(view, "removeGestureRecognizer:", gr, 0, 0, 0);
+        r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject", view, key, 0, 1, 0, 0, 0, 0);
+        return false;
+    }
+    printf("[DST:LOCK] Home Screen gesture installed view=0x%llx filter=0x%llx\n", view, filter);
+    return true;
+}
+
+static bool ds_remove_home_tap(void)
+{
+    uint64_t view = 0, gr = ds_home_tap(&view);
+    if (!gr) return false;
+    r_msg2_main(view, "removeGestureRecognizer:", gr, 0, 0, 0);
+    r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject", view, r_sel(kDSHomeTapKey), 0, 1, 0, 0, 0, 0);
+    printf("[DST:LOCK] Home Screen gesture removed\n");
     return true;
 }
 
@@ -1496,10 +1906,18 @@ bool darksword_tweak_double_tap_to_lock_in_session(void)
         (void)ds_remove_double_tap_from_view(
             homeView, assocKey, "legacy homescreen root");
     }
-    int homeCatchers = ds_install_home_page_catchers(
-        rootFC, sb, selLock, catcherAssocKey, assocKey);
-    ok |= homeCatchers > 0;
-    printf("[DST:LOCK] homescreen empty-area catchers=%d\n", homeCatchers);
+    if (ds_install_home_tap(sb, selLock)) {
+        ok = true;
+        // From an earlier version: both would press the lock button twice.
+        int old = 0;
+        ds_remove_page_catchers(catcherAssocKey, assocKey, &old);
+        if (old) printf("[DST:LOCK] removed %d page catcher(s)\n", old);
+    } else {
+        int homeCatchers = ds_install_home_page_catchers(
+            rootFC, sb, selLock, catcherAssocKey, assocKey);
+        ok |= homeCatchers > 0;
+        printf("[DST:LOCK] homescreen empty-area catchers=%d\n", homeCatchers);
+    }
 
     // Older builds installed the recognizer on every SpringBoard window.
     // That also covered the passcode window, so a double tap while entering a
@@ -1536,6 +1954,8 @@ bool darksword_tweak_double_tap_to_lock_in_session(void)
             lockView, sb, selLock, assocKey,
             "lockscreen main page", true) != DTLockOutcomeFailed;
     ok |= lockScreenInstalled;
+    if (lockScreenInstalled && !ds_install_lock_page_filler(lockView, catcherAssocKey))
+        printf("[DST:LOCK] lockscreen filler failed: taps in the corners won't lock\n");
     r_release(windows);
     printf("[DST:LOCK] legacyRemoved=%d lockscreen=%d passcodeExcluded=1\n",
            removed, lockScreenInstalled);
@@ -1603,12 +2023,49 @@ static const char *ds_size_catcher_verified(uint64_t catcher, const DSTCGRect *b
     return NULL;
 }
 
+static bool ds_lock_hit(uint64_t view, DSTCGPoint p, uint64_t *hit, char *out, size_t outLen);
+
+// Sizes the Lock Screen filler and logs what a tap in the corner reaches. The
+// page has no size while the Lock Screen is away; a filler that follows it
+// shrank to 0 points wide (iPad log of 2026-12-29 14:20:56). So it keeps a
+// fixed size that covers both orientations.
+static bool ds_size_lock_page_filler(uint64_t catcherAssocKey)
+{
+    uint64_t page = gDSLockPage;
+    gDSLockPage = 0;
+    if (!r_is_objc_ptr(page)) return true;
+    uint64_t filler = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                   page, catcherAssocKey, 0, 0, 0, 0, 0, 0);
+    DSTCGRect bounds = {0}, was = {0}, now = {0};
+    if (!r_is_objc_ptr(filler) || !ds_read_rect(page, "bounds", &bounds) ||
+        !ds_read_rect(filler, "frame", &was) || bounds.width < 1.0 || bounds.height < 1.0) {
+        printf("[DST:LOCK] lockscreen filler: size not readable\n");
+        return false;
+    }
+    DSTCGPoint corner = { bounds.x + bounds.width - 40.0, bounds.y + bounds.height - 40.0 };
+    bounds = ds_catcher_rect(bounds);
+    r_msg2_main(filler, "setAutoresizingMask:", 0, 0, 0, 0);
+    int method = 0;
+    const char *how = ds_rect_near(&was, &bounds) ? "fine" :
+        ds_size_catcher_verified(filler, &bounds, &method, &now);
+    uint64_t hit = 0;
+    char name[96];
+    ds_lock_hit(page, corner, &hit, name, sizeof(name));
+    printf("[DST:LOCK] lockscreen filler: was %.0fx%.0f, wanted %.0fx%.0f (%s), corner tap: %s\n",
+           was.width, was.height, bounds.width, bounds.height, how ?: "NOT verified",
+           hit == filler ? "filler" : name);
+    return how != NULL;
+}
+
 // Give every Home Screen catcher its page's size again. On iOS 27 they were
 // all 0x0 after the layout steps, so no tap could reach them. Run this last.
-// Returns true when every catcher found covers its page.
+// Returns true when every catcher found covers its page, the iPad's Lock
+// Screen included.
 bool darksword_tweak_double_tap_refit_in_session(void)
 {
     uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
+    bool lockOK = !catcherAssocKey || ds_size_lock_page_filler(catcherAssocKey);
+    if (ds_home_tap(NULL)) return lockOK;   // nothing to size: it isn't on the pages
     uint64_t clsIC = r_class("SBIconController");
     uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
     uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
@@ -1638,6 +2095,7 @@ bool darksword_tweak_double_tap_refit_in_session(void)
             failed++;
             continue;
         }
+        bounds = ds_catcher_rect(bounds);
         if (ds_rect_near(&was, &bounds)) { fine++; continue; }
         const char *how = ds_size_catcher_verified(catcher, &bounds, &method, &now);
         bool ok = how != NULL;
@@ -1647,12 +2105,11 @@ bool darksword_tweak_double_tap_refit_in_session(void)
         if (ok) refitted++; else failed++;
     }
     printf("[DST:LOCK] refit: fine=%d refitted=%d failed=%d\n", fine, refitted, failed);
-    return failed == 0 && fine + refitted > 0;
+    return lockOK && failed == 0 && fine + refitted > 0;
 }
 
 // ---- Double tap to lock: read-only check ----
 
-typedef struct { double x, y; } DSTCGPoint;
 
 // The view that would get a touch at p (in view's coordinates), named in out.
 // False when the call failed; "nothing" is a real answer.
@@ -1668,10 +2125,55 @@ static bool ds_lock_hit(uint64_t view, DSTCGPoint p, uint64_t *hit, char *out, s
     return true;
 }
 
-// Logs, for every Home Screen page, whether its tap catcher is still attached
-// and whether a tap on an empty spot reaches it. Changes nothing.
+// iPad: logs which view in each SpringBoard window would get a tap in the
+// bottom right corner. The Dock and other windows above the Home Screen don't
+// show up in a check that starts at the page.
+static void ds_lock_check_corner(uint64_t list, uint64_t catcher, const DSTCGRect *bounds)
+{
+    DSTCGPoint corner = { bounds->x + bounds->width - 40.0, bounds->y + bounds->height - 40.0 };
+    uint64_t hit = 0, window = 0;
+    char name[96];
+    ds_lock_hit(list, corner, &hit, name, sizeof(name));
+    printf("[LOCKCHECK]   corner %.0f,%.0f in page: %s\n", corner.x, corner.y,
+           hit == catcher ? "catcher" : name);
+
+    uint64_t UIApplication = r_class("UIApplication");
+    uint64_t app = r_is_objc_ptr(UIApplication) ?
+        r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0) : 0;
+    uint64_t windows = r_is_objc_ptr(app) ? r_msg2_main_retained(app, "windows") : 0;
+    uint64_t items[40];
+    int count = r_array_items_of_class(windows, 0, items, 40);
+    for (int i = 0; i < count; i++) {
+        window = items[i];
+        DSTCGPoint p = {0};
+        uint64_t none = 0;
+        if (!r_msg2_main_struct_ret(list, "convertPoint:toView:", &p, sizeof(p),
+                                    &corner, sizeof(corner), &none, sizeof(none),
+                                    NULL, 0, NULL, 0)) break;
+        if (!ds_lock_hit(window, p, &hit, name, sizeof(name)) || !hit) continue;
+        char cls[96] = {0};
+        ds_object_class_name(window, cls, sizeof(cls));
+        printf("[LOCKCHECK]   corner in window[%d] %s: %s\n", i, cls[0] ? cls : "?",
+               hit == catcher ? "catcher" : name);
+    }
+    r_release(windows);
+}
+
+// Logs, for the current Home Screen page, whether its tap catcher is still
+// attached and whether a tap on an empty spot reaches it. Changes nothing. One
+// page only: each takes about a second of SpringBoard's main thread, and the
+// refit above already verifies the size on all of them.
 void darksword_tweak_double_tap_check_in_session(const char *when)
 {
+    uint64_t homeView = 0, homeTap = ds_home_tap(&homeView);
+    if (homeTap) {
+        uint64_t filter = r_msg2(homeTap, "delegate", 0, 0, 0, 0);
+        printf("[LOCKCHECK] %s: Home Screen gesture attached=%d enabled=%d filter=%d\n", when,
+               ds_view_has_recognizer(homeView, homeTap),
+               (int)(r_msg2(homeTap, "isEnabled", 0, 0, 0, 0) & 0xff),
+               r_is_objc_ptr(filter) && r_ivar_value(filter, "_longPressToEditGestureRecognizer") == homeTap);
+        return;
+    }
     uint64_t assocKey = r_sel("darkswordDoubleTapLockGesture");
     uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
     uint64_t clsIC = r_class("SBIconController");
@@ -1696,6 +2198,7 @@ void darksword_tweak_double_tap_check_in_session(const char *when)
     int reachable = 0, covered = 0, broken = 0, unknown = 0;
     for (uint64_t i = 0; i < count; i++) {
         uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
+        if (current ? list != current : i > 0) continue;
         if (!r_is_objc_ptr(list)) { unknown++; continue; }
         const char *mark = list == current ? " (current)" : "";
         uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
@@ -1739,6 +2242,8 @@ void darksword_tweak_double_tap_check_in_session(const char *when)
         else if (hitOK) reachable++;
         else if (hitRead) covered++;
         else unknown++;
+
+        if (ds_is_ipad()) ds_lock_check_corner(list, catcher, &bounds);
 
         // The same spots from the top of the Home Screen: shows a view outside
         // the page that takes the tap first.
@@ -1878,11 +2383,12 @@ bool darksword_tweaks_apply_in_session(bool disableAppLibrary,
 
 #pragma mark - Undo
 
-static bool ds_isa_matches(uint64_t obj, uint64_t cls)
+// Is obj still an object of class cls? 1 yes, 0 no, -1 could not be read.
+static int ds_isa_matches(uint64_t obj, uint64_t cls)
 {
-    if (!obj || !cls) return true;
+    if (!obj || !cls) return 1;
     uint64_t isa = 0;
-    if (!remote_read(obj, &isa, sizeof(isa))) return false;
+    if (!remote_read(obj, &isa, sizeof(isa))) return -1;
     return isa == cls ||
            (isa & 0x0000000ffffffff8ULL) == cls ||
            (isa & 0x007ffffffffffff8ULL) == cls;
@@ -1901,49 +2407,13 @@ static bool ds_journal_shared(NSDictionary *journal, NSString *me, NSString *typ
     return false;
 }
 
-static void ds_remove_catcher_from_list(uint64_t list, uint64_t catcherAssocKey, uint64_t gestureAssocKey,
-                                        int *removed)
-{
-    if (!r_is_objc_ptr(list)) return;
-    uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
-                                    list, catcherAssocKey, 0, 0, 0, 0, 0, 0);
-    if (!r_is_objc_ptr(catcher)) return;
-    (void)ds_remove_double_tap_from_view(catcher, gestureAssocKey, "home page catcher");
-    r_msg2_main(catcher, "removeFromSuperview", 0, 0, 0, 0);
-    // The association held the last reference besides the superview.
-    r_dlsym_call(R_TIMEOUT, "objc_setAssociatedObject",
-                 list, catcherAssocKey, 0, 1, 0, 0, 0, 0);
-    (*removed)++;
-}
-
 static int ds_remove_double_tap_to_lock(void)
 {
     uint64_t gestureAssocKey = r_sel("darkswordDoubleTapLockGesture");
     uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
     if (!gestureAssocKey || !catcherAssocKey) return 0;
-    int removed = 0;
-
-    uint64_t clsIC = r_class("SBIconController");
-    uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
-    uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
-    if (r_is_objc_ptr(rootFC) &&
-        r_responds(rootFC, "iconListViewCount") && r_responds(rootFC, "iconListViewAtIndex:")) {
-        uint64_t count = r_msg2_main(rootFC, "iconListViewCount", 0, 0, 0, 0);
-        if (count > 32) count = 32;
-        for (uint64_t i = 0; i < count; i++) {
-            uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
-            ds_remove_catcher_from_list(list, catcherAssocKey, gestureAssocKey, &removed);
-        }
-    }
-    if (r_is_objc_ptr(rootFC) && r_responds(rootFC, "iconListViews")) {
-        uint64_t lists = r_msg2_main_retained(rootFC, "iconListViews");
-        uint64_t items[48];
-        int n = r_array_items_of_class(lists, 0, items, 48);
-        for (int i = 0; i < n; i++) {
-            ds_remove_catcher_from_list(items[i], catcherAssocKey, gestureAssocKey, &removed);
-        }
-        if (r_is_objc_ptr(lists)) r_release(lists);
-    }
+    int removed = ds_remove_home_tap() ? 1 : 0;
+    ds_remove_page_catchers(catcherAssocKey, gestureAssocKey, &removed);
 
     uint64_t UIApplication = r_class("UIApplication");
     uint64_t app = r_is_objc_ptr(UIApplication) ?
@@ -1958,6 +2428,7 @@ static int ds_remove_double_tap_to_lock(void)
         if (r_is_objc_ptr(coverWindowClass) && r_msg(windowList[i], selKind, coverWindowClass, 0, 0, 0)) {
             uint64_t lockView = ds_cover_sheet_main_page_view(windowList[i]);
             if (ds_remove_double_tap_from_view(lockView, gestureAssocKey, "lockscreen main page")) removed++;
+            ds_remove_catcher_from_list(lockView, catcherAssocKey, gestureAssocKey, &removed);
         }
     }
     if (r_is_objc_ptr(windows)) r_release(windows);
@@ -1985,7 +2456,7 @@ bool darksword_tweak_undo_in_session(DSTweak tweak)
         entries = [journal[@"tweaks"][me] copy] ?: @[];
     }
 
-    int restored = 0, kept = 0, changed = 0;
+    int restored = 0, kept = 0, changed = 0, lost = 0;
     for (NSDictionary *e in entries.reverseObjectEnumerator) {
         NSString *type = e[@"t"];
         if ([type isEqualToString:@"x"]) continue;
@@ -1996,27 +2467,43 @@ bool darksword_tweak_undo_in_session(DSTweak tweak)
         if ([type isEqualToString:@"m"]) {
             uint64_t current = r_dlsym_call(R_TIMEOUT, "method_getImplementation",
                                             addr, 0, 0, 0, 0, 0, 0, 0);
+            if (!r_last_call_ok()) { lost++; continue; }
             if (current != patched || !orig) { changed++; continue; }
             r_dlsym_call(R_TIMEOUT, "method_setImplementation", addr, orig, 0, 0, 0, 0, 0, 0);
-            restored++;
+            if (r_last_call_ok()) restored++; else lost++;
             continue;
         }
         int size = [e[@"n"] intValue];
         if (size != 1 && size != 4 && size != 8) continue;
-        if (!ds_isa_matches(ds_unhex(e[@"obj"]), ds_unhex(e[@"cls"]))) { changed++; continue; }
+        int same = ds_isa_matches(ds_unhex(e[@"obj"]), ds_unhex(e[@"cls"]));
+        if (same < 0) { lost++; continue; }
+        if (!same) { changed++; continue; }
         uint64_t current = 0;
         // Something else has written it since: leave its value.
-        if (!remote_read(addr, &current, (uint64_t)size) || current != patched) { changed++; continue; }
-        if (remote_write(addr, &orig, (uint64_t)size)) restored++;
+        if (!remote_read(addr, &current, (uint64_t)size)) { lost++; continue; }
+        if (current != patched) { changed++; continue; }
+        if (remote_write(addr, &orig, (uint64_t)size)) restored++; else lost++;
     }
 
     if (tweak == DSTweakDoubleTapLock) {
         ds_remove_double_tap_to_lock();
+    } else if (tweak == DSTweakDockBackground && entries.count) {
+        // Stays in the journal: the next apply, or a respring, clears it.
+        if (!ds_set_dock_background_hidden(false)) return false;
+    } else if (tweak == DSTweakPageDots && entries.count) {
+        if (!ds_set_page_dots_hidden(false)) return false;
     } else if (tweak == DSTweakAppLibrary && restored > 0) {
         uint64_t clsIC = r_class("SBIconController");
         uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
         uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
         ds_refresh_root_folder_after_app_library_change(rootFC, ds_try_msg0(rootFC, "rootFolderView"));
+    }
+
+    // Out of reach: the tweak is still on, and stays in the journal to be tried
+    // again. What is back already counts as changed then.
+    if (lost > 0) {
+        printf("[DST:UNDO] %s: %d change(s) could not be put back (restored=%d)\n", me.UTF8String, lost, restored);
+        return false;
     }
 
     @synchronized (kDSJournalKey) {

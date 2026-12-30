@@ -11,7 +11,9 @@
 #import "TaskRop/Exception.h"   // round 21: excport lifecycle gate
 #import "DSKeepAlive.h"
 #import "tweaks/darksword_layout.h"
+#import "tweaks/daemon_catalog.h"
 #import "LogTextView.h"
+#import "utils/ProcessTelemetry.h"
 #import "installer/PackageQueue.h"
 #import <signal.h>
 #import <sys/stat.h>
@@ -68,9 +70,56 @@ static dispatch_source_t g_sigterm_source;
     settings_register_defaults();
     darksword_layout_prepare_device_info();   // UIKit, so here on main
     log_set_verbose(YES);
+    // The switch rows are built lazily with the Settings tab, so read this
+    // once at launch: the log records whether this board's jetsam properties
+    // force-enable jobs that disabled.plist cannot stop.
+    NSArray<NSString *> *forceEnabled = daemon_catalog_force_enabled_labels();
+    printf("[DAEMONS] force-enabled by iOS: %lu label(s)%s%s\n",
+           (unsigned long)forceEnabled.count,
+           forceEnabled.count ? ": " : "",
+           forceEnabled.count ? [forceEnabled componentsJoinedByString:@", "].UTF8String : "");
     ds_keepalive_apply_enabled([[NSUserDefaults standardUserDefaults] boolForKey:kSettingsKeepAlive]);
     [self installTerminationHandlers];
     [self installBarAppearances];
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"ProcessTelemetrySelfTest"]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            log_user("[PROCVIEW] telemetry self-test: starting userspace capture\n");
+            [CyanideProcessTelemetry captureSnapshotWithCompletion:^(
+                CyanideProcessTrace *trace, NSError *error) {
+                if (!trace) {
+                    log_user("[PROCVIEW] telemetry self-test: capture FAILED: %s\n",
+                             error.localizedDescription.UTF8String ?: "unknown");
+                    return;
+                }
+                log_user("[PROCVIEW] telemetry self-test: capture PASS processes=%lu\n",
+                         (unsigned long)trace.processes.count);
+                NSUInteger shown = MIN(trace.processes.count, (NSUInteger)5);
+                for (NSUInteger i = 0; i < shown; ++i) {
+                    CyanideProcessInfo *process = trace.processes[i];
+                    log_user("[PROCVIEW] telemetry self-test: pid=%d name=%s threads=%lu footprint=%llu\n",
+                             process.pid, process.displayName.UTF8String ?: "?",
+                             (unsigned long)process.threadCount,
+                             (unsigned long long)process.footprintBytes);
+                }
+                [CyanideProcessTelemetry sampleLiveMetricsForPID:getpid()
+                    completion:^(NSArray<CyanideProcessMetricSection *> *sections,
+                                 NSError *metricError) {
+                    if (!sections.count) {
+                        log_user("[PROCVIEW] telemetry self-test: live metrics FAILED: %s\n",
+                                 metricError.localizedDescription.UTF8String ?: "unknown");
+                        return;
+                    }
+                    NSUInteger samples = 0;
+                    for (CyanideProcessMetricSection *section in sections) {
+                        samples += section.samples.count;
+                    }
+                    log_user("[PROCVIEW] telemetry self-test: live metrics PASS sections=%lu samples=%lu\n",
+                             (unsigned long)sections.count, (unsigned long)samples);
+                }];
+            }];
+        });
+    }
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"TerminusAutoConfirmQueue"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
@@ -231,6 +280,7 @@ static dispatch_source_t g_sigterm_source;
 
 - (void)applicationWillResignActive:(UIApplication *)application {
     cyanide_launch_trace("applicationWillResignActive");
+    settings_application_will_resign_active();
     // Round 30: non-UIScene pair of sceneWillResignActive: — close the
     // exception-port gate at the START of resignation so in-flight traps clear
     // before runningboardd policy-sets this task (184716). Re-opened by
@@ -249,7 +299,7 @@ static dispatch_source_t g_sigterm_source;
     // sockets to launchd's anchored fileports so the primitive survives device
     // sleep (a live session held by a suspended app dies across sleep); this
     // also parks the filter. Falls back to a plain filter park when detach isn't
-    // available. Reversed by settings_reattach_krw_for_foreground() on return.
+    // available. Terminus retains ownership of its carrier across foregrounding.
     settings_detach_krw_for_background();
 }
 
